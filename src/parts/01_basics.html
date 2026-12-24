@@ -1,0 +1,64 @@
+<!--TOC:<div class="grp">Foundations</div><a href="#top">Start here</a><a href="#why">1 · Why graphs?</a><a href="#objects">2 · The objects: A, D, X, L</a><a href="#symmetry">3 · Symmetry: node order must not matter</a>-->
+<section id="top" class="hero">
+<div class="wrap"><div><div class="kicker">A hand-computed guide</div>
+<h1>From graphs to the Relational Graph Transformer</h1>
+<p class="lead">Graph neural networks (GNNs) learn from data that is a web of things and relationships. This page builds them from zero: what a graph is, how one layer works, how it is trained, and then how the 2025 Relational Graph Transformer (RelGT) reads a whole company database as a graph. Every number below was computed by code and then re-computed a second, independent way, so you can follow each arithmetic step on paper.</p>
+</div><svg class="heroviz" viewBox="0 0 250 190" aria-hidden="true">
+<g><line class="e" x1="40" y1="30" x2="40" y2="150"/><line class="e" x1="40" y1="30" x2="105" y2="90"/><line class="e" x1="40" y1="150" x2="105" y2="90"/><line class="e" x1="105" y1="90" x2="170" y2="90"/><line class="e" x1="170" y1="90" x2="225" y2="90"/>
+<line class="p" x1="40" y1="30" x2="105" y2="90"/><line class="p" x1="40" y1="150" x2="105" y2="90" style="animation-delay:-.6s"/><line class="p" x1="170" y1="90" x2="105" y2="90" style="animation-delay:-1.2s"/>
+<circle class="n" cx="40" cy="30" r="15"/><circle class="n" cx="40" cy="150" r="15"/><circle class="n c" cx="105" cy="90" r="17"/><circle class="n" cx="170" cy="90" r="15"/><circle class="n" cx="225" cy="90" r="15"/>
+<text x="40" y="35">A</text><text x="40" y="155">B</text><text x="105" y="95">C</text><text x="170" y="95">D</text><text x="225" y="95">E</text></g></svg></div>
+<div class="grid2">
+<div class="box note"><span class="t">How to read this page</span>Boxes tell you what kind of text you are in: <b>Intuition</b> (the picture in your head), <b>By hand</b> (explicit arithmetic you can check), <b>Pitfall</b> (a common mistake), and <b>From the paper</b> (a statement taken from the RelGT paper). Widgets marked <i>Lab</i> are interactive and use the same numbers as the text.</div>
+<div class="box note"><span class="t">Conventions used throughout</span>Features are <b>row vectors</b>: a layer computes <code>x·W</code>, not <code>W·x</code>. A graph with <b>n</b> nodes has a feature matrix <b>X</b> (n × d). Subscripts name nodes (<code>x_C</code> is the feature row of node C). Numbers are rounded to 4 decimals only for display.</div>
+</div>
+</section>
+
+<section id="why">
+<h2><span class="num">1</span>Why graphs?</h2>
+<p>Most machine learning assumes each example is an independent row of numbers, or a grid (an image) or a line (a sentence). A great deal of real data is neither. It is a set of <b>entities</b> and a set of <b>relationships between them</b>: people who follow each other, atoms that are bonded, web pages that link, customers who bought products. The relationships carry information that no single row contains. Whether someone will leave a shop depends partly on what the people and products around them look like.</p>
+<div class="imgrow">
+<figure><img src="https://upload.wikimedia.org/wikipedia/commons/5/5d/Konigsberg_bridges.png" alt="The seven bridges of Königsberg" loading="lazy"><figcaption>The seven bridges of Königsberg, the puzzle Euler turned into the first graph (1736): land masses became nodes, bridges became edges. Image: Bogdan Giușcă, <a href="https://commons.wikimedia.org/wiki/File:Konigsberg_bridges.png">Wikimedia Commons</a>, CC BY-SA 3.0.</figcaption></figure>
+<figure><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Social-network.svg/960px-Social-network.svg.png" alt="A social network graph" loading="lazy"><figcaption>A social network: people are nodes, friendships are edges. Image: Wykis, <a href="https://commons.wikimedia.org/wiki/File:Social-network.svg">Wikimedia Commons</a>, public domain.</figcaption></figure>
+<figure><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Graph_neural_networks_for_materials_science_and_chemistry.png/960px-Graph_neural_networks_for_materials_science_and_chemistry.png" alt="Overview of graph neural networks for molecules and materials" loading="lazy"><figcaption>Graph networks in chemistry: molecules and crystals as graphs of atoms and bonds. Image: Reiser et al., <a href="https://commons.wikimedia.org/wiki/File:Graph_neural_networks_for_materials_science_and_chemistry.png">Wikimedia Commons</a>, CC BY 4.0.</figcaption></figure>
+</div>
+<div class="box intuition"><span class="t">Intuition</span>A node learns about itself by <b>asking its neighbours</b>. After one round it knows a summary of the neighbours. After two rounds it knows a summary of the neighbours' summaries, that is, something about everything within two steps. A GNN is exactly this: repeat "gather from neighbours, then transform", with learnable transformations, and train the transformations to predict something useful.</div>
+<p>Three kinds of prediction are common. <b>Node-level</b>: is this account fraudulent? <b>Edge-level</b>: will these two users connect? <b>Graph-level</b>: is this molecule toxic? In this page, and in RelGT, the main target is node-level: given one entity (a customer) at one moment, predict something about its future.</p>
+</section>
+
+<section id="objects">
+<h2><span class="num">2</span>The objects: adjacency, degree, features, Laplacian</h2>
+<p>We use one tiny graph for all the hand computations in sections 2 to 12. It has 5 nodes A, B, C, D, E and 5 undirected edges. Each node carries a feature vector with 2 numbers (think "two measurements").</p>
+<figure>
+<svg viewBox="0 0 640 270" width="640" role="img" aria-label="The toy graph">
+<g stroke="var(--mute)" stroke-width="3"><line x1="90" y1="60" x2="90" y2="200"/><line x1="90" y1="60" x2="250" y2="130"/><line x1="90" y1="200" x2="250" y2="130"/><line x1="250" y1="130" x2="410" y2="130"/><line x1="410" y1="130" x2="540" y2="130"/></g>
+<g font-family="Segoe UI,sans-serif" text-anchor="middle">
+<circle cx="90" cy="60" r="30" fill="var(--panel2)" stroke="var(--acc)" stroke-width="3"/><text x="90" y="66" font-size="19" font-weight="700" fill="var(--ink)">A</text><text x="90" y="112" font-size="13" fill="var(--mute)">x = [1, 0]</text>
+<circle cx="90" cy="200" r="30" fill="var(--panel2)" stroke="var(--acc)" stroke-width="3"/><text x="90" y="206" font-size="19" font-weight="700" fill="var(--ink)">B</text><text x="90" y="252" font-size="13" fill="var(--mute)">x = [0, 1]</text>
+<circle cx="250" cy="130" r="30" fill="var(--panel2)" stroke="var(--acc)" stroke-width="3"/><text x="250" y="136" font-size="19" font-weight="700" fill="var(--ink)">C</text><text x="250" y="182" font-size="13" fill="var(--mute)">x = [1, 1]</text>
+<circle cx="410" cy="130" r="30" fill="var(--panel2)" stroke="var(--acc)" stroke-width="3"/><text x="410" y="136" font-size="19" font-weight="700" fill="var(--ink)">D</text><text x="410" y="182" font-size="13" fill="var(--mute)">x = [2, 0]</text>
+<circle cx="540" cy="130" r="30" fill="var(--panel2)" stroke="var(--acc)" stroke-width="3"/><text x="540" y="136" font-size="19" font-weight="700" fill="var(--ink)">E</text><text x="540" y="182" font-size="13" fill="var(--mute)">x = [0, 2]</text>
+</g></svg>
+<figcaption>The toy graph. Edges: A–B, A–C, B–C, C–D, D–E. Node C is the hub that connects the triangle A-B-C to the tail D-E.</figcaption></figure>
+<h3>Feature matrix and adjacency matrix</h3>
+<p>Stack the node features as rows to get the feature matrix <b>X</b>. The adjacency matrix <b>A</b> has <code>A[i][j] = 1</code> when nodes i and j are joined by an edge, otherwise 0. Because the graph is undirected, A is symmetric. Rows and columns follow the order A, B, C, D, E.</p>
+⟦dm("X=" + bm(c.X) + r"\qquad A=" + bm(c.A))⟧
+<p>Reading row C of A (the third row): <code>[1, 1, 0, 1, 0]</code>. C is adjacent to A, B and D. That is exactly what "neighbours of C" means.</p>
+<h3>Degree matrix</h3>
+<p>The <b>degree</b> of a node is its number of neighbours, the row sum of A. Collect degrees on a diagonal to get D.</p>
+⟦dm(r"\deg=" + rv(c.deg) + r"\qquad D=" + bm(np.diag(c.deg)))⟧
+<h3>Adding self-loops</h3>
+<p>If a node only listened to its neighbours it would forget its own features. The standard fix adds an edge from each node to itself: <code>Â = A + I</code>. The self-loop degree is <code>d̃ᵢ = degᵢ + 1</code>.</p>
+⟦dm(r"\hat{A}=A+I=" + bm(c.Ah) + r"\qquad \tilde d=" + rv(c.dt))⟧
+<h3>The graph Laplacian</h3>
+<p>The Laplacian <code>L = D − A</code> measures how much a signal on the nodes varies across edges: for a feature vector <b>f</b> one can show <code>fᵀLf = Σ over edges (fᵢ − fⱼ)²</code>, which is zero when connected nodes have equal values. It will return in section 17, where its eigenvectors serve as <b>positional encodings</b>.</p>
+⟦dm("L=D-A=" + bm(c.L))⟧
+<div class="box hand"><span class="t">By hand</span>Check the identity on f = (1, 0, 1, 2, 0), which is the first feature column of X. The edges give (A−B)² + (A−C)² + (B−C)² + (C−D)² + (D−E)² = (1−0)² + (1−1)² + (0−1)² + (1−2)² + (2−0)² = 1 + 0 + 1 + 1 + 4 = <b>7</b>. And fᵀLf = ⟦f(np.array([1,0,1,2,0]) @ c.L @ np.array([1,0,1,2,0]))⟧. They agree.</div>
+</section>
+
+<section id="symmetry">
+<h2><span class="num">3</span>Symmetry: the order of nodes must not matter</h2>
+<p>A graph has no first node. If we number the nodes A..E or E..A, we describe the <i>same</i> graph, and a sensible model must give the same answers. Formally, relabelling nodes with a permutation matrix Π changes X to ΠX and A to ΠAΠᵀ. A layer f is called <b>permutation equivariant</b> if relabelling the input just relabels the output, <code>f(ΠX, ΠAΠᵀ) = Π f(X, A)</code>. A readout that pools all nodes into one vector should be <b>permutation invariant</b>: the output does not change at all.</p>
+<div class="box intuition"><span class="t">Intuition</span>This one requirement explains the shape of every GNN. Summing, averaging or taking the maximum over a node's neighbours does not care about the order of the neighbours, so it is automatically symmetric. A function that read the neighbours as a fixed-length list (neighbour 1, neighbour 2, …) would give different answers for different orderings, and would not even have a fixed input size, since nodes have different numbers of neighbours.</div>
+<div class="box paper"><span class="t">From the paper</span>RelGT's transformer (sections 18 and 19) treats its tokens as a <i>set</i>, because self-attention without positional information is also permutation equivariant. That is the very reason RelGT must add explicit information about type, hop distance, time and local structure to each token: without it, attention would not know which token is the seed customer and which is a product.</div>
+</section>

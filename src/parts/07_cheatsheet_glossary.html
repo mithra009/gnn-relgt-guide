@@ -1,0 +1,157 @@
+<!--TOC:<div class="grp">Reference</div><a href="#cheat">23 · Cheat sheet</a><a href="#glossary">24 · Glossary</a>-->
+<section id="cheat">
+<h2><span class="num">23</span>Formula cheat sheet</h2>
+<p>Every formula on the page in one place, with the section where it is derived. Conventions as in the box at the top of the page: features are row vectors, <code>x·W</code>; <code>Â = A + I</code>; <code>d̃</code> is the self-loop degree. The numbers quoted are the toy-graph values from the hand computations (rounded to 4 decimals).</p>
+<div class="box note"><span class="t">Symbols</span>\(\mathrm{ReLU}(z)=\max(0,z)\). \(\mathrm{onehot}(k)\) is a vector of zeros with a single 1 at position k. \(\|\) is concatenation. \(\mathbf 1[\cdot]\) is 1 when the statement holds and 0 otherwise. \(n\) is the number of labelled examples in a loss.</div>
+
+<h3>Graph basics</h3>
+<div class="tw"><table class="t"><thead><tr><th class="l">Name</th><th>Formula</th><th class="l">Meaning</th><th>Part</th></tr></thead><tbody>
+<tr><td class="l">Adjacency</td><td>\(A_{ij}=1\) if \(i\) and \(j\) share an edge, else 0</td><td class="l">Symmetric for an undirected graph. Toy graph: row C is \([1,1,0,1,0]\).</td><td>2</td></tr>
+<tr><td class="l">Degree</td><td>\(\deg_i=\sum_j A_{ij}\), \(D=\mathrm{diag}(\deg)\)</td><td class="l">Number of neighbours. Toy graph: \(\deg=[2,2,3,2,1]\).</td><td>2</td></tr>
+<tr><td class="l">Self-loop</td><td>\(\hat A=A+I\), \(\tilde d_i=\deg_i+1\)</td><td class="l">Each node also listens to itself. Toy graph: \(\tilde d=[3,3,4,3,2]\).</td><td>2</td></tr>
+<tr><td class="l">Laplacian</td><td>\(L=D-A\), \(f^{\top}Lf=\sum_{(i,j)\in E}(f_i-f_j)^2\)</td><td class="l">Measures how much a signal varies across edges.</td><td>2</td></tr>
+<tr><td class="l">Laplacian eigenpairs</td><td>\(Lv_k=\lambda_k v_k\)</td><td class="l">Toy graph eigenvalues \(0,\ 0.5188,\ 2.3111,\ 3,\ 4.1701\). Their sum is 10, the trace of \(L\), which equals the sum of degrees.</td><td>2, 17</td></tr>
+<tr><td class="l">Permutation equivariance</td><td>\(f(\Pi X,\Pi A\Pi^{\top})=\Pi\,f(X,A)\)</td><td class="l">Relabelling nodes only relabels the output.</td><td>3</td></tr>
+</tbody></table></div>
+
+<h3>Message passing and GNN layers</h3>
+<div class="tw"><table class="t"><thead><tr><th class="l">Name</th><th>Formula</th><th class="l">Meaning</th><th>Part</th></tr></thead><tbody>
+<tr><td class="l">Message passing template</td><td>\(h_v^{(\ell+1)}=\sigma\big(\mathrm{UPDATE}(h_v^{(\ell)},\ \mathrm{AGG}_{u\in\mathcal N(v)}\,\mathrm{MSG}(h_u^{(\ell)}))\big)\)</td><td class="l">Message, aggregate, update. \(\ell\) layers reach \(\ell\) hops.</td><td>4</td></tr>
+<tr><td class="l">Sum layer</td><td>\(H'=\mathrm{ReLU}(\hat A X W_1)\)</td><td class="l">Sums self and neighbours. Node C: \(s_C=[4,2]\), \(H'_C=[5,0]\) with the toy \(W_1\).</td><td>5</td></tr>
+<tr><td class="l">Mean layer</td><td>\(H'=\mathrm{ReLU}(\tilde D^{-1}\hat A X W_1)\)</td><td class="l">Average over self and neighbours. Node C: \([1,0.5]\) before \(W_1\).</td><td>5</td></tr>
+<tr><td class="l">GCN propagation</td><td>\(P=\tilde D^{-1/2}\hat A\tilde D^{-1/2}\), \(H^{(\ell+1)}=\mathrm{ReLU}(PH^{(\ell)}W^{(\ell)})\)</td><td class="l">Symmetric degree normalisation of each edge. Toy values: \(P_{AA}=\tfrac13\), \(P_{AC}=1/\sqrt{12}\approx 0.2887\), \(P_{CC}=\tfrac14\), \(P_{DE}=1/\sqrt6\approx 0.4082\).</td><td>6</td></tr>
+<tr><td class="l">GraphSAGE</td><td>\(h'_v=\mathrm{ReLU}\big(h_vW_{\text{self} }+\mathrm{mean}_{u\in\mathcal N(v)}(h_u)\,W_{\text{nbr} }\big)\)</td><td class="l">Self and neighbour terms with separate weights; neighbours can be sampled.</td><td>7</td></tr>
+<tr><td class="l">GAT score</td><td>\(e_{vu}=\mathrm{LeakyReLU}\big(\mathbf a^{\top}[z_v\|z_u]\big)\), \(z=XW\)</td><td class="l">LeakyReLU\((t)=t\) if \(t\gt 0\), else \(0.2t\).</td><td>8</td></tr>
+<tr><td class="l">GAT softmax and output</td><td>\(\alpha_{vu}=\dfrac{\exp(e_{vu})}{\sum_{k\in\mathcal{N}(v)\cup\{v\} }\exp(e_{vk})}\), \(h'_v=\mathrm{ReLU}\big(\sum_u\alpha_{vu}z_u\big)\)</td><td class="l">Node C over candidates A, B, C, D: \(\alpha=[0.1542,\ 0.3907,\ 0.3264,\ 0.1288]\).</td><td>8</td></tr>
+<tr><td class="l">Receptive field of a complete binary tree</td><td>\(2^{k+1}-1\) nodes within \(k\) hops of the root</td><td class="l">Exponential growth against fixed-size vectors (over-squashing). \(k=1,\dots,6\) gives \(3,\,7,\,15,\,31,\,63,\,127\).</td><td>10</td></tr>
+<tr><td class="l">Over-smoothing limit</td><td>\(\dfrac{(P^k x)_i}{\sqrt{\tilde d_i} }\to\dfrac{\sum_j\sqrt{\tilde d_j}\,x_j}{\sum_j\tilde d_j}\)</td><td class="l">For pure propagation (no weights, no ReLU), every node converges to the same value. Toy first feature: limit \(0.47974\).</td><td>10</td></tr>
+<tr><td class="l">Neighbour sampling size</td><td>\(1+f_1+f_1f_2\) for fan-outs \((f_1,f_2)\)</td><td class="l">Nodes per seed. Fan-outs \((10,5)\) give \(1+10+50=61\).</td><td>12</td></tr>
+<tr><td class="l">R-GCN (typed variant)</td><td>\(h'_v=\mathrm{ReLU}\big(h_vW^{\text{type}(v)}_{\text{self} }+\sum_r\mathrm{mean}_{u\in\mathcal N_r(v)}(h_u)W_r\big)\)</td><td class="l">Separate weights per relation type. Original R-GCN uses one shared self-loop matrix \(W_0\) in place of \(W^{\text{type}(v)}_{\text{self}}\); the per-type self weight is a heterogeneous extension.</td><td>13</td></tr>
+</tbody></table></div>
+
+<h3>Expressiveness</h3>
+<div class="tw"><table class="t"><thead><tr><th class="l">Name</th><th>Formula</th><th class="l">Meaning</th><th>Part</th></tr></thead><tbody>
+<tr><td class="l">1-WL colour refinement</td><td>\(c_v^{(t+1)}=\mathrm{hash}\big(c_v^{(t)},\ \{\!\{c_u^{(t)}:u\in\mathcal N(v)\}\!\}\big)\)</td><td class="l">Recolour by own colour and the multiset of neighbour colours. Message-passing GNNs are at most this strong (Xu et al., 2019).</td><td>9</td></tr>
+<tr><td class="l">Mean versus sum</td><td>\(\{1,2\}\) and \(\{1,1,2,2\}\): means both 1.5; sums 3 and 6</td><td class="l">Sums separate multisets that means cannot.</td><td>9</td></tr>
+</tbody></table></div>
+
+<h3>Training</h3>
+<div class="tw"><table class="t"><thead><tr><th class="l">Name</th><th>Formula</th><th class="l">Meaning</th><th>Part</th></tr></thead><tbody>
+<tr><td class="l">Softmax</td><td>\(p_k=\dfrac{e^{z_k} }{\sum_j e^{z_j} }\)</td><td class="l">Scores to probabilities that sum to 1.</td><td>11</td></tr>
+<tr><td class="l">Cross-entropy</td><td>\(\mathcal L=-\dfrac1n\sum_{i\in\text{labelled} }\ln p_{i,y_i}\)</td><td class="l">Negative log probability of the true class. Toy example: \(\mathcal L_0=0.8624\), after one step \(0.7000\).</td><td>11</td></tr>
+<tr><td class="l">Softmax plus cross-entropy gradient</td><td>\(\dfrac{\partial\mathcal L}{\partial Z_i}=\dfrac{p_i-\mathrm{onehot}(y_i)}{n}\) for labelled rows, 0 otherwise</td><td class="l">The clean gradient at the logits. Toy row A: \([-0.1501,\ 0.1501]\).</td><td>11</td></tr>
+<tr><td class="l">Linear layer gradients</td><td>\(\dfrac{\partial\mathcal L}{\partial W_2}=H^{\top}\dfrac{\partial\mathcal L}{\partial Z}\), \(\dfrac{\partial\mathcal L}{\partial H}=\dfrac{\partial\mathcal L}{\partial Z}W_2^{\top}\)</td><td class="l">Chain rule through \(Z=HW_2\).</td><td>11</td></tr>
+<tr><td class="l">First layer gradient</td><td>\(\dfrac{\partial\mathcal L}{\partial W_1}=(PX)^{\top}\dfrac{\partial\mathcal L}{\partial\mathrm{pre} }\)</td><td class="l">Uses \(PX\), so the graph enters learning.</td><td>11</td></tr>
+<tr><td class="l">ReLU gradient</td><td>\(\dfrac{\partial\mathcal L}{\partial\mathrm{pre} }=\dfrac{\partial\mathcal L}{\partial H}\odot\mathbf 1[\mathrm{pre}\gt 0]\)</td><td class="l">The gradient passes only where the input was positive.</td><td>11</td></tr>
+<tr><td class="l">Gradient descent</td><td>\(W\leftarrow W-\eta\,\dfrac{\partial\mathcal L}{\partial W}\)</td><td class="l">Toy example uses \(\eta=0.5\).</td><td>11</td></tr>
+</tbody></table></div>
+
+<h3>Attention and transformers</h3>
+<div class="tw"><table class="t"><thead><tr><th class="l">Name</th><th>Formula</th><th class="l">Meaning</th><th>Part</th></tr></thead><tbody>
+<tr><td class="l">Scaled dot-product attention</td><td>\(\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\big(QK^{\top}/\sqrt{d_k}\big)V\)</td><td class="l">Each token takes a weighted average of all values. Toy example: \(d_k=2\), so divide by \(\sqrt2\).</td><td>16</td></tr>
+<tr><td class="l">Queries, keys, values</td><td>\(Q=XW_Q,\ K=XW_K,\ V=XW_V\)</td><td class="l">Three learned projections of each token.</td><td>16</td></tr>
+<tr><td class="l">GAT versus transformer</td><td>GAT: attention only over neighbours. Transformer: over all pairs</td><td class="l">All-pair attention costs \(n^2\) scores for \(n\) tokens.</td><td>8, 16</td></tr>
+</tbody></table></div>
+
+<h3>RelGT: the nine equations</h3>
+<p>These are the equations of the RelGT paper as set out in section 18, notation adapted to row vectors. Each row says what it computes.</p>
+<div class="tw"><table class="t"><thead><tr><th>#</th><th class="l">Name</th><th>Formula</th><th class="l">In words</th></tr></thead><tbody>
+<tr><td>1</td><td class="l">Feature</td><td>\(h_\text{feat}=\mathrm{MultiModalEncoder}(x_{v_j})\)</td><td class="l">Encode the row's columns to \(d\) numbers.</td></tr>
+<tr><td>2</td><td class="l">Type</td><td>\(h_\text{type}=W_\text{type}\,\mathrm{onehot}(\phi(v_j))\)</td><td class="l">Learned vector for the source table.</td></tr>
+<tr><td>3</td><td class="l">Hop</td><td>\(h_\text{hop}=W_\text{hop}\,\mathrm{onehot}(p(v_i,v_j))\)</td><td class="l">Learned vector for the hop distance from the seed.</td></tr>
+<tr><td>4</td><td class="l">Time</td><td>\(h_\text{time}=W_\text{time}\,(\tau(v_j)-\tau(v_i))\)</td><td class="l">Linear function of the signed gap \(\tau(v_j)-\tau(v_i)\), which is negative for rows created before the seed time.</td></tr>
+<tr><td>5</td><td class="l">Subgraph PE</td><td>\(h_\text{pe}=\mathrm{GNN}(A_\text{local},Z_\text{random})_j\)</td><td class="l">Light GNN on the sampled subgraph with random node features, resampled each training step.</td></tr>
+<tr><td>6</td><td class="l">Token</td><td>\(h_\text{token}=O\,[h_\text{feat}\|h_\text{type}\|h_\text{hop}\|h_\text{time}\|h_\text{pe}]\)</td><td class="l">Concatenate the five pieces (5d numbers) and mix with a learned \(O\) to \(d\) numbers.</td></tr>
+<tr><td>7</td><td class="l">Local module</td><td>\(h_\text{local}=\mathrm{Pool}\big(\mathrm{FFN}(\mathrm{Attention}(v_i,\{v_j\}_{j=1}^{K}))^{L}\big)\)</td><td class="l">\(L\) layers of all-pair attention over the \(K\) tokens, then pooling per seed.</td></tr>
+<tr><td>8</td><td class="l">Global module</td><td>\(h_\text{global}=\mathrm{Attention}(v_i,\{c_b\}_{b=1}^{B})\)</td><td class="l">The seed attends to \(B\) centroid tokens summarising the database.</td></tr>
+<tr><td>9</td><td class="l">Output</td><td>\(h_\text{output}=\mathrm{FFN}([h_\text{local}\|h_\text{global}])\)</td><td class="l">Combine local and global views; a task head then predicts.</td></tr>
+</tbody></table></div>
+
+<h3>Cost counts</h3>
+<div class="tw"><table class="t"><thead><tr><th class="l">Quantity</th><th>Formula</th><th class="l">Meaning</th><th>Part</th></tr></thead><tbody>
+<tr><td class="l">Local attention pairs per seed</td><td>\(K^2\) with \(K=300\): \(300\cdot 300=90000\)</td><td class="l">One layer, per seed. Independent of database size.</td><td>22</td></tr>
+<tr><td class="l">Global attention pairs per seed</td><td>\(B\) with \(B=4096\): 4096 scores</td><td class="l">One seed query against all B centroids (Eq. 8). Independent of database size. (The paper's appendix states \(O(K\cdot B\cdot d)\) for global attention per node, which counts all K tokens as queries; this row counts one seed.)</td><td>22</td></tr>
+<tr><td class="l">Sampled nodes per seed (GraphSAGE style)</td><td>\(1+f_1+f_1f_2\), fan-outs \((10,5)\): \(61\)</td><td class="l">Bounded regardless of hub degree.</td><td>12</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="glossary">
+<h2><span class="num">24</span>Glossary</h2>
+<p>Alphabetical. Terms marked with a RelGT or RDL label are specific to the relational part of the page.</p>
+<div class="tw"><table class="t"><thead><tr><th class="l">Term</th><th class="l">Meaning</th></tr></thead><tbody>
+<tr><td class="l"><b>Adjacency matrix</b></td><td class="l">A square table with a 1 wherever two nodes share an edge and 0 elsewhere. For an undirected graph it is symmetric.</td></tr>
+<tr><td class="l"><b>Aggregation (aggregator)</b></td><td class="l">The order-independent step in which a node combines its neighbours' messages, usually by sum, mean or max.</td></tr>
+<tr><td class="l"><b>All-pair attention</b></td><td class="l">Attention in which every token attends to every other token in the set, rather than only to graph neighbours. RelGT uses it among the K local tokens.</td></tr>
+<tr><td class="l"><b>Attention</b></td><td class="l">A weighted average in which the weights come from matching a query against keys, followed by a softmax. The output is the weighted sum of the values.</td></tr>
+<tr><td class="l"><b>B (number of global centroids)</b> (RelGT)</td><td class="l">The number of learnable centroid tokens that the global module attends to. The paper uses B = 4096.</td></tr>
+<tr><td class="l"><b>Backpropagation</b></td><td class="l">The procedure that computes the gradient of the loss with respect to every weight by applying the chain rule backwards through the network.</td></tr>
+<tr><td class="l"><b>Centroid</b> (RelGT)</td><td class="l">A cluster centre: a vector summarising a group of similar points. RelGT's global module uses B centroid tokens that are not trained by gradient descent but updated by an exponential-moving-average (EMA) k-means step on seed-node features (section 20).</td></tr>
+<tr><td class="l"><b>Chain rule</b></td><td class="l">The rule that the derivative of a composed function is the product of the derivatives along the chain. Backpropagation is this rule applied efficiently.</td></tr>
+<tr><td class="l"><b>Cross-entropy loss</b></td><td class="l">The negative logarithm of the probability the model gave to the correct class, averaged over the labelled examples.</td></tr>
+<tr><td class="l"><b>Degree</b></td><td class="l">The number of neighbours of a node, that is, the row sum of the adjacency matrix.</td></tr>
+<tr><td class="l"><b>Edge</b></td><td class="l">A link between two nodes. In a relational database, an edge is a primary-foreign-key link between two rows.</td></tr>
+<tr><td class="l"><b>EMA k-means</b> (RelGT)</td><td class="l">A k-means style update in which each centroid moves towards the mean of the batch points assigned to it, smoothed by an exponential moving average. The paper does not state the decay rate in the text.</td></tr>
+<tr><td class="l"><b>Exponential moving average (EMA)</b></td><td class="l">A running average in which each new value is mixed in with a fixed weight, so older values count less and less.</td></tr>
+<tr><td class="l"><b>Expressiveness</b></td><td class="l">What a model can tell apart. Message-passing GNNs are at most as expressive as the 1-WL colour refinement test.</td></tr>
+<tr><td class="l"><b>Fallback token</b> (RelGT)</td><td class="l">When fewer than K nodes are available within 2 hops, the paper fills the remaining slots with randomly chosen nodes, keeping the token count fixed.</td></tr>
+<tr><td class="l"><b>Fan-out</b></td><td class="l">The number of neighbours sampled per node at each layer in neighbour sampling.</td></tr>
+<tr><td class="l"><b>Feature matrix</b></td><td class="l">The table X with one row per node, holding that node's feature vector.</td></tr>
+<tr><td class="l"><b>Foreign key</b> (RDL)</td><td class="l">A column in one table that stores the primary key of a row in another table. Foreign keys define the edges of a relational entity graph.</td></tr>
+<tr><td class="l"><b>GAT (Graph Attention Network)</b></td><td class="l">A GNN layer whose neighbour weights are softmax attention scores computed from a learned vector and the transformed features.</td></tr>
+<tr><td class="l"><b>GCN (Graph Convolutional Network)</b></td><td class="l">A GNN layer that multiplies features by the symmetrically normalised matrix P, so each edge is damped by the degrees of both ends.</td></tr>
+<tr><td class="l"><b>GIN (Graph Isomorphism Network)</b></td><td class="l">A layer that sums a node's own feature (with a learnable weight) and its neighbours' features and passes the result through a learned MLP, so that different neighbour multisets can map to different vectors.</td></tr>
+<tr><td class="l"><b>Global module</b> (RelGT)</td><td class="l">The part of RelGT in which each seed attends to B learnable centroid tokens, giving a database-wide context beyond the local sample.</td></tr>
+<tr><td class="l"><b>Gradient</b></td><td class="l">The vector of slopes of the loss with respect to each weight. It says how to change each weight to reduce the loss.</td></tr>
+<tr><td class="l"><b>Gradient descent</b></td><td class="l">Updating each weight by subtracting the learning rate times its gradient.</td></tr>
+<tr><td class="l"><b>Graph</b></td><td class="l">A set of nodes joined by edges. In this page the graphs are undirected, so an edge between A and B is also an edge between B and A.</td></tr>
+<tr><td class="l"><b>Graph transformer</b></td><td class="l">A transformer whose tokens are graph nodes. It encodes structure through positional encodings or attention biases.</td></tr>
+<tr><td class="l"><b>GraphGPS</b></td><td class="l">A graph transformer block that combines a local message-passing layer with a global attention layer and positional encodings (Rampášek et al., 2022).</td></tr>
+<tr><td class="l"><b>GraphSAGE</b></td><td class="l">A GNN layer that keeps the node's own feature and the neighbour mean apart, with separate weights. It can sample a fixed number of neighbours.</td></tr>
+<tr><td class="l"><b>Heterogeneous graph</b></td><td class="l">A graph with more than one node type or edge type, such as customers, products and transactions.</td></tr>
+<tr><td class="l"><b>Hop distance</b></td><td class="l">The number of edges on the shortest path between two nodes.</td></tr>
+<tr><td class="l"><b>Hop encoder</b> (RelGT)</td><td class="l">The learned embedding <code>W_hop · onehot(hop)</code> that tells each token how many hops it is from the seed.</td></tr>
+<tr><td class="l"><b>K (local context size)</b> (RelGT)</td><td class="l">The fixed number of sampled tokens for each seed. The paper uses K = 300 in its main experiments and also studies 100 and 500.</td></tr>
+<tr><td class="l"><b>Label (task table)</b> (RDL)</td><td class="l">The target value attached to an (entity, seed time) pair, for example whether the customer spends more than a threshold in the next 30 days.</td></tr>
+<tr><td class="l"><b>Laplacian</b></td><td class="l">The matrix L = D − A. Its quadratic form measures how much a signal changes across edges.</td></tr>
+<tr><td class="l"><b>Laplacian positional encoding</b></td><td class="l">A positional encoding built from the eigenvectors of the Laplacian, which behave like frequencies on a graph.</td></tr>
+<tr><td class="l"><b>LeakyReLU</b></td><td class="l">A ReLU variant that keeps a small fraction of negative inputs (0.2 times the input in GAT) instead of setting them to zero.</td></tr>
+<tr><td class="l"><b>Learning rate</b></td><td class="l">The step size η in gradient descent. Too large a value can make the loss go up instead of down.</td></tr>
+<tr><td class="l"><b>Local module</b> (RelGT)</td><td class="l">The part of RelGT that runs L transformer layers with all-pair attention over the K local tokens, then pools them into one vector per seed.</td></tr>
+<tr><td class="l"><b>Logit</b></td><td class="l">A raw score before the softmax or sigmoid turns it into a probability.</td></tr>
+<tr><td class="l"><b>Message passing</b></td><td class="l">The layer template in which each node receives messages from its neighbours, aggregates them and updates its own vector.</td></tr>
+<tr><td class="l"><b>Multi-element tokenisation</b> (RelGT)</td><td class="l">RelGT's way of turning each sampled node into a token made of five encoded pieces (features, type, hop, time and subgraph structure), concatenated and mixed by a learned matrix O.</td></tr>
+<tr><td class="l"><b>Node</b></td><td class="l">One entity in a graph, such as a customer, a product or a row of a database table. Each node carries a feature vector.</td></tr>
+<tr><td class="l"><b>Node type</b> (RelGT)</td><td class="l">The table a node came from. RelGT encodes it with a learned matrix applied to a one-hot vector.</td></tr>
+<tr><td class="l"><b>Onehot</b></td><td class="l">A vector of zeros with a single 1 at the position of the category, for example the table or the hop distance.</td></tr>
+<tr><td class="l"><b>Over-smoothing</b></td><td class="l">Repeated neighbourhood averaging makes node features converge, so that a deep GNN can no longer tell nodes apart.</td></tr>
+<tr><td class="l"><b>Over-squashing</b></td><td class="l">The number of nodes within k hops grows exponentially, but every node keeps a vector of fixed size, so distant information is compressed away.</td></tr>
+<tr><td class="l"><b>Permutation equivariance</b></td><td class="l">A property in which relabelling the nodes only relabels the output. Neighbourhood sums and means have it.</td></tr>
+<tr><td class="l"><b>Permutation invariance</b></td><td class="l">A property in which the output does not change at all under relabelling, as for a readout that pools all nodes.</td></tr>
+<tr><td class="l"><b>Positional encoding (PE)</b></td><td class="l">An extra vector attached to each node or token that describes where it sits in the graph.</td></tr>
+<tr><td class="l"><b>Primary key</b> (RDL)</td><td class="l">A column, or set of columns, that uniquely identifies each row of a table.</td></tr>
+<tr><td class="l"><b>Query, key and value</b></td><td class="l">The three learned projections of a token in attention: the query asks, the key is matched against queries, and the value is what gets passed on.</td></tr>
+<tr><td class="l"><b>Receptive field</b></td><td class="l">The set of nodes that can influence a node's representation after a given number of layers.</td></tr>
+<tr><td class="l"><b>Relational deep learning (RDL)</b></td><td class="l">Training a GNN directly on a relational database, with its rows as nodes and its keys as edges, instead of flattening the tables by hand.</td></tr>
+<tr><td class="l"><b>Relational entity graph</b> (RDL)</td><td class="l">The heterogeneous, temporal graph built from a database: rows are nodes, primary-foreign-key links are edges, every node has a type, and nodes carry timestamps (the paper says each entity typically includes timestamp information).</td></tr>
+<tr><td class="l"><b>RelBench</b> (RDL)</td><td class="l">A benchmark of relational datasets from several domains (for example e-commerce, clinical records, social networks, sports). The RelGT paper evaluates on it, on 21 entity classification and regression tasks.</td></tr>
+<tr><td class="l"><b>RelGT (Relational Graph Transformer)</b></td><td class="l">A graph transformer for relational entity graphs (Dwivedi et al., arXiv 2505.10960, ICLR 2026), built from multi-element tokens, a local module and a global module.</td></tr>
+<tr><td class="l"><b>ReLU</b></td><td class="l">The function max(0, z). It replaces negative values by zero and passes positive ones unchanged.</td></tr>
+<tr><td class="l"><b>Residual connection</b></td><td class="l">A shortcut that adds a layer's input to its output, which eases training of deeper networks.</td></tr>
+<tr><td class="l"><b>Seed node</b> (RDL)</td><td class="l">The entity for which a prediction is made, at a given seed time. Its sampled neighbourhood is built around it.</td></tr>
+<tr><td class="l"><b>Seed time</b> (RDL)</td><td class="l">The time at which the prediction is made. Only rows with a timestamp at or before this time may be used as input.</td></tr>
+<tr><td class="l"><b>Self-attention</b></td><td class="l">Attention in which queries, keys and values all come from the same set of tokens.</td></tr>
+<tr><td class="l"><b>Self-loop</b></td><td class="l">An edge from a node to itself, added as the identity matrix I, so that a node keeps its own feature.</td></tr>
+<tr><td class="l"><b>Semi-supervised learning</b></td><td class="l">Training with labels on only some nodes. The loss uses the labelled nodes, while unlabelled nodes still influence them through the graph.</td></tr>
+<tr><td class="l"><b>Softmax</b></td><td class="l">A function that turns a list of scores into positive numbers that sum to 1.</td></tr>
+<tr><td class="l"><b>Structural encoding (subgraph PE)</b> (RelGT)</td><td class="l">The fifth token piece: a light GNN run on the sampled subgraph with randomly initialised node features, resampled at every training step.</td></tr>
+<tr><td class="l"><b>Symmetric normalisation</b></td><td class="l">Scaling each edge weight by the inverse square root of both endpoints' self-loop degrees \(\tilde d\) (degree plus one), as in GCN.</td></tr>
+<tr><td class="l"><b>Task table</b> (RDL)</td><td class="l">The list of (entity, seed time, label) triples that defines a prediction task. The same entity can appear many times with different seed times.</td></tr>
+<tr><td class="l"><b>Temporal leakage</b> (RDL)</td><td class="l">Information from after the seed time entering the model's input. It makes test scores look better than they will be in production.</td></tr>
+<tr><td class="l"><b>Time encoder</b> (RelGT)</td><td class="l">The learned linear map <code>W_time · (τ(v_j) − τ(v_i))</code> applied to the time gap between a sampled row and the seed time.</td></tr>
+<tr><td class="l"><b>Time-aware sampling</b> (RDL)</td><td class="l">Sampling neighbours only from rows whose timestamp is at or before the seed time. It is one way to prevent temporal leakage, and the one RelGT uses.</td></tr>
+<tr><td class="l"><b>Token</b></td><td class="l">The vector representing one element of a transformer's input. In RelGT a token represents one sampled node of the seed's neighbourhood.</td></tr>
+<tr><td class="l"><b>Transformer</b></td><td class="l">A stack of attention and feed-forward layers, with residual connections and normalisation, that processes a set of tokens.</td></tr>
+<tr><td class="l"><b>Weight matrix</b></td><td class="l">A matrix of learnable parameters. Training changes its entries to lower the loss.</td></tr>
+<tr><td class="l"><b>Weisfeiler-Leman (1-WL) test</b></td><td class="l">A colour refinement procedure for graph isomorphism. Its power is the upper bound on what a message-passing GNN can distinguish.</td></tr>
+</tbody></table></div>
+</section>

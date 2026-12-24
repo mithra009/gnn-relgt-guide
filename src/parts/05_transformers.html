@@ -1,0 +1,37 @@
+<!--TOC:<div class="grp">Transformers</div><a href="#attn">16 · Attention by hand</a><a href="#gt">17 · Graph transformers and positions</a>-->
+<section id="attn">
+<h2><span class="num">16</span>Attention, computed by hand</h2>
+<p>A transformer replaces "listen to the graph neighbours" by "listen to everybody, in proportion to relevance". Each token (here: a node) produces three vectors by multiplying its feature by three learned matrices: a <b>query</b> q ("what am I looking for?"), a <b>key</b> k ("what do I offer?") and a <b>value</b> v ("what do I hand over if chosen?"). Token i's output is a weighted average of all values, where the weight of token j is how well q<sub>i</sub> matches k<sub>j</sub> (Vaswani et al., 2017):</p>
+⟦dm(r"\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\Big(\frac{QK^{\top}}{\sqrt{d_k}}\Big)V")⟧
+<p>Take three tokens with features and learned matrices</p>
+⟦dm("X=" + bm(c.Xt) + r"\quad W_Q=" + bm(c.Wq) + r"\quad W_K=" + bm(c.Wk) + r"\quad W_V=" + bm(c.Wv))⟧
+<h4>Step 1: queries, keys and values</h4>
+⟦attn_tables()[0]⟧
+<h4>Step 2: scores</h4>
+<p>Score(i, j) = q<sub>i</sub> · k<sub>j</sub> / √d<sub>k</sub> with d<sub>k</sub> = 2, so divide by √2 = ⟦f(np.sqrt(2))⟧. For example, q₁·k₂ = ⟦vl(c.Q[0])⟧ · ⟦vl(c.Kk[1])⟧ = ⟦f(c.Q[0] @ c.Kk[1])⟧, divided by √2 gives ⟦f(c.Sc[0][1])⟧.</p>
+⟦attn_tables()[1]⟧
+<h4>Step 3: softmax turns each row into weights that sum to 1</h4>
+⟦attn_tables()[2]⟧
+<h4>Step 4: weighted sums of values</h4>
+⟦attn_tables()[3]⟧
+<div class="box hand"><span class="t">By hand</span>Row 1: output<sub>1</sub> = ⟦f(c.Aw[0][0])⟧·⟦vl(c.V[0])⟧ + ⟦f(c.Aw[0][1])⟧·⟦vl(c.V[1])⟧ + ⟦f(c.Aw[0][2])⟧·⟦vl(c.V[2])⟧ = ⟦vl(c.Oa[0])⟧.</div>
+<div class="box intuition"><span class="t">Why divide by √d<sub>k</sub>?</span>A dot product of two d-dimensional random vectors with unit-variance entries has variance about d, so scores grow with the dimension. Large scores push the softmax into a near one-hot shape where gradients almost vanish. Dividing by √d keeps the scores at a stable scale.</div>
+<h3>Attention is a GNN on a complete graph</h3>
+<p>GAT (section 8) computed attention weights only between neighbours. Transformer attention computes them between <i>all</i> pairs, which is message passing on the complete graph with learned edge weights. This removes the distance limit of section 10: any two tokens interact in one layer. The price is that the score matrix has n² entries, so the cost grows quadratically with the number of tokens. Another consequence matters for RelGT: self-attention has <b>no notion of order or position</b>. If you shuffle the tokens, the outputs shuffle identically. For a sentence that is wrong (word order matters), and for a graph the tokens have no order but they do have a <i>structure</i> that attention cannot see unless we put it into the tokens.</p>
+</section>
+
+<section id="gt">
+<h2><span class="num">17</span>Graph transformers and positional encodings</h2>
+<p>Because plain attention sees a bag of tokens, graph transformers add the missing structure. Two families:</p>
+<ul><li><b>Positional / structural encodings (PE/SE).</b> Extra numbers appended to each node's token that say where it sits in the graph.</li>
+<li><b>Attention biases.</b> The attention scores are modified by graph information (for example shortest-path distance between the two nodes).</li></ul>
+<h3>Laplacian eigenvector positional encodings</h3>
+<p>The most common choice (Dwivedi and Bresson, 2021) uses the eigenvectors of the Laplacian L from section 2. (Dwivedi and Bresson use the symmetric-normalised version of the Laplacian; we use the plain L here because its arithmetic is simpler.) They play the role of sines and cosines of different frequencies on a graph: eigenvectors with a small eigenvalue vary slowly across edges, those with a large eigenvalue oscillate. The eigen-decomposition of our toy graph's L (columns are eigenvectors; each row below is one eigenpair):</p>
+⟦lap_table()⟧
+<div class="box hand"><span class="t">By hand: read the table</span>The smallest eigenvalue is 0 and its eigenvector is constant (⟦f(c.lap_vecs[0,0])⟧ everywhere): it carries no positional information, as expected for a connected graph. The next one, with eigenvalue ⟦f(c.lap_vals[1])⟧, is the "Fiedler vector": it is positive on A, B, C (⟦f(c.lap_vecs[0,1])⟧, ⟦f(c.lap_vecs[1,1])⟧, ⟦f(c.lap_vecs[2,1])⟧) and negative on D, E (⟦f(c.lap_vecs[3,1])⟧, ⟦f(c.lap_vecs[4,1])⟧). Its signs cut the graph exactly at the thin link C–D, into the triangle and the tail. We verified L v = λ v for all five pairs in code. Giving node C the vector (v₁(C), v₂(C), …) tells the model "you sit on the triangle side of the cut, right next to the bridge C–D".</div>
+<div class="box pitfall"><span class="t">Pitfall</span>Eigenvectors are only defined up to sign (v and −v are both eigenvectors), and if an eigenvalue repeats, up to rotation within its eigenspace. Models using LapPE are usually trained with random sign flips so they do not memorise one sign convention.</div>
+<h3>Why this does not work for relational databases</h3>
+<div class="box paper"><span class="t">From the paper</span>RelGT's authors give three reasons that classical positional encodings fail for relational entity graphs: (i) Laplacian or random-walk encodings would need significant modification to separate multiple node types (customers versus products versus transactions); (ii) they have no mechanism for temporal dynamics, such as "a user's recent purchases matter more than old ones"; and (iii) with millions of records across tables, computing a global encoding is prohibitively expensive, so precomputation could only be done on small subgraphs, losing structural context. The paper notes that even a cheaper method such as node2vec becomes impractical on massive graphs.</div>
+<h3>Local plus global: the GraphGPS recipe</h3>
+<p>Modern graph transformers such as GraphGPS (Rampášek et al., 2022) combine a <b>local</b> message-passing layer with a <b>global</b> attention layer in every block, and add positional encodings. Local layers see structure precisely; global layers move information far in a single step. RelGT follows the same hybrid spirit but redesigns the pieces for relational data. That is the subject of the next part.</p>
+</section>

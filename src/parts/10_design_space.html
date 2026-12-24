@@ -1,0 +1,86 @@
+<!--TOC:<div class="grp">Design choices</div><a href="#design">27 · Design space</a>-->
+<section id="design">
+<h2><span class="num">27</span>Design choices that change what a GNN can do</h2>
+<p>Parts 4 to 17 fixed one aggregator, one normalisation and one depth at a time. Real architectures make a handful of these choices, and each choice decides which information survives a layer. This part works through the choices that matter most, using the same toy graph (nodes A to E, edges A–B, A–C, B–C, C–D, D–E) and the raw features</p>
+<div class="tw"><table class="t"><thead><tr><th>Node</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr></thead>
+<tbody><tr><td>\(\mathbf{x}\) (features)</td><td>\((1,0)\)</td><td>\((0,1)\)</td><td>\((1,1)\)</td><td>\((2,0)\)</td><td>\((0,2)\)</td></tr>
+<tr><td>\(\tilde d\) (degree with self-loop)</td><td>3</td><td>3</td><td>4</td><td>3</td><td>2</td></tr></tbody></table></div>
+<p>Every number below was computed in Python from the same arrays used elsewhere on the page, and each table was recomputed a second way (explicit loops or breadth-first search) with the two results asserted equal.</p>
+
+<h3>1. Choosing the aggregator: sum, mean, max or GCN weights</h3>
+<p>The aggregator is the function that combines the messages arriving at a node. Here is node C, with its self-loop (so the neighbours are A, B, D and C itself), using the raw features with no weight matrix:</p>
+<div class="tw"><table class="t"><thead><tr><th>Aggregator</th><th>Formula for node C</th><th>Result</th><th>What it keeps and what it loses</th></tr></thead>
+<tbody>
+<tr><td>Sum</td><td>\(\mathbf{x}_C+\mathbf{x}_A+\mathbf{x}_B+\mathbf{x}_D\)</td><td>\((4,2)\)</td><td>Keeps the degree and every neighbour's contribution, but the scale grows with the number of neighbours, so a hub produces a much larger value than a leaf.</td></tr>
+<tr><td>Mean</td><td>\(\tfrac14(\mathbf{x}_C+\mathbf{x}_A+\mathbf{x}_B+\mathbf{x}_D)\)</td><td>\((1,\ 0.5)\)</td><td>Keeps the scale fixed, but loses the degree: two neighbourhoods with the same average look identical, whatever their size.</td></tr>
+<tr><td>Max</td><td>elementwise maximum of the four vectors</td><td>\((2,1)\)</td><td>Keeps only the largest value in each coordinate. It loses the count, the degree and every neighbour except the one that wins each coordinate.</td></tr>
+<tr><td>GCN-normalised sum</td><td>\(\sum_{u\in\{C,A,B,D\}}\mathbf{x}_u\big/\sqrt{\tilde d_C\,\tilde d_u}\)</td><td>\((1.1160,\ 0.5387)\)</td><td>Keeps some degree information, because each message is damped by both endpoints' degrees, and the sum stays bounded. The degree is mixed into the features, so it cannot be read back out exactly.</td></tr>
+</tbody></table></div>
+<p>The GCN row uses the weight \(1/\tilde d_C = 1/4\) for C itself and \(1/\sqrt{4\cdot 3}=1/\sqrt{12}\approx 0.2887\) for each of A, B and D. So the self term is \((0.25,\ 0.25)\), the neighbour terms add \(0.2887\cdot(1+0+2,\ 0+1+0)=0.2887\cdot(3,\ 1)=(0.8660,\ 0.2887)\), and the total is \((0.25+0.8660,\ 0.25+0.2887)=(1.1160,\ 0.5387)\). Each row of the table is computed from the same data, so no row depends on a hidden weight matrix.</p>
+<div class="box note"><span class="t">Why this matters</span>Sum and mean are the two extremes: one keeps size and loses scale control, the other does the reverse. GCN sits between them, and max keeps a different kind of information (the peak value) at the cost of counts. None of the four is "best" in general. The choice depends on whether the task cares about how many neighbours a node has.</div>
+
+<h3>2. Skip (residual) connections: keeping the node's own state</h3>
+<p>A skip connection adds the layer's input back to its output: \(\mathbf{h}' = \mathbf{h} + \mathrm{ReLU}(P\,\mathbf{h}\,W)\). Here \(\mathbf{h}\) is the node's own feature (the input to the layer), and the second term is the usual GCN update. For node E, with \(\mathbf{h}=\mathbf{x}_E=(0,2)\), using \(P\) and \(W_1\) from section 2:</p>
+<div class="tw"><table class="t"><thead><tr><th>Layer</th><th>\((P X W_1)_E\)</th><th>\(\mathrm{ReLU}\big((PXW_1)_E\big)\)</th><th>Output for E</th></tr></thead>
+<tbody>
+<tr><td>Plain: \(\mathbf{h}'=\mathrm{ReLU}(PXW_1)\)</td><td>\((1.3165,\ 0.3468)\)</td><td>\((1.3165,\ 0.3468)\)</td><td>\((1.3165,\ 0.3468)\)</td></tr>
+<tr><td>Skip: \(\mathbf{h}'=\mathbf{h}+\mathrm{ReLU}(PXW_1)\)</td><td>\((1.3165,\ 0.3468)\)</td><td>\((1.3165,\ 0.3468)\)</td><td>\((0,2)+(1.3165,\ 0.3468)=(1.3165,\ 2.3468)\)</td></tr>
+</tbody></table></div>
+<p>The plain output keeps only the neighbourhood term, so E's own second coordinate (the 2 in \(\mathbf{x}_E\)) is gone after one layer. The skip output still contains it. Over-smoothing (section 10) happens because \(P\) repeatedly averages each node with its neighbours, so after many layers every node's feature converges towards the same vector. The skip path gives each node a term that does not pass through \(P\), so its own signal is copied forward at every layer. It does not stop smoothing inside the \(\mathrm{ReLU}(PXW)\) term, so it is a mitigation, not a cure.</p>
+<div class="box intuition"><span class="t">Intuition</span>A skip connection is a shortcut lane: the update only needs to learn a correction to the input rather than rebuild it from scratch. Deep residual networks in images use the same trick, and it also makes gradients easier to pass backwards through many layers.</div>
+
+<h3>3. Self-loops change what a node remembers</h3>
+<p>The self-loop decides whether a node's own feature is part of its aggregate. With the mean aggregator, node C's aggregate is:</p>
+<div class="tw"><table class="t"><thead><tr><th>Setting</th><th>Mean aggregate for C</th><th>Weight on own feature</th><th>After \(W_1\) and ReLU</th></tr></thead>
+<tbody>
+<tr><td>With self-loop (mean over A, B, C, D)</td><td>\((1,\ 0.5)\)</td><td>\(1/4\)</td><td>\(\mathrm{ReLU}\big((1,\ 0.5)W_1\big)=\mathrm{ReLU}(1.25,\ -0.3)=(1.25,\ 0)\)</td></tr>
+<tr><td>Without self-loop (mean over A, B, D)</td><td>\((1,\ 0.3333)\)</td><td>0</td><td>\(\mathrm{ReLU}\big((1,\ 0.3333)W_1\big)=\mathrm{ReLU}(1.1667,\ -0.4667)=(1.1667,\ 0)\)</td></tr>
+</tbody></table></div>
+<p>Without the self-loop, C's own feature \((1,1)\) plays no part in its next state, and the new value is determined entirely by the neighbours. In this example the second coordinate is cut to 0 by ReLU in both cases, so the difference is small here. The general point holds regardless: a layer without a self-term can overwrite a node's identity, which is why GraphSAGE keeps a separate self weight (section 7) and GCN adds the self-loop by default.</p>
+
+<h3>4. Edge direction and relation types</h3>
+<p>Many relations are directed: "A manages B" is not the same fact as "B manages A". Treating a directed relation as undirected throws that away. Take a tiny four-node example with three directed edges: \(1\to 2\), \(3\to 2\) and \(2\to 4\). Features: \(\mathbf{x}_1=(1,0)\), \(\mathbf{x}_2=(0,1)\), \(\mathbf{x}_3=(1,1)\), \(\mathbf{x}_4=(2,0)\). This is a small illustration, not a dataset.</p>
+<div class="tw"><table class="t"><thead><tr><th>Node</th><th>In-neighbours</th><th>Out-neighbours</th><th>Undirected neighbours</th><th>In-sum</th><th>Out-sum</th><th>Undirected sum</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>none</td><td>2</td><td>2</td><td>\((0,0)\)</td><td>\((0,1)\)</td><td>\((0,1)\)</td></tr>
+<tr><td>2</td><td>1, 3</td><td>4</td><td>1, 3, 4</td><td>\((2,1)\)</td><td>\((2,0)\)</td><td>\((4,1)\)</td></tr>
+<tr><td>3</td><td>none</td><td>2</td><td>2</td><td>\((0,0)\)</td><td>\((0,1)\)</td><td>\((0,1)\)</td></tr>
+<tr><td>4</td><td>2</td><td>none</td><td>2</td><td>\((0,1)\)</td><td>\((0,0)\)</td><td>\((0,1)\)</td></tr>
+</tbody></table></div>
+<p>The undirected sum at node 2 is \((4,1)\). It is the same number you would get if the edge 2–4 were reversed to \(4\to 2\): then the in-sum of node 2 would be \(\mathbf{x}_1+\mathbf{x}_3+\mathbf{x}_4=(4,1)\). A model that only sees the undirected sum cannot tell "node 2 receives from 4" from "node 2 sends to 4". The in-sum and out-sum separate the two cases.</p>
+<div class="box pitfall"><span class="t">Pitfall</span>Adding reverse edges is a common shortcut, and it is harmless for symmetric relations (such as "is a neighbour of"). For directed relations it merges information that differs. Heterogeneous GNNs (section 13) avoid this by giving each relation type its own weights.</div>
+
+<h3>5. Normalisation: batch versus layer</h3>
+<p>Normalisation rescales activations to a standard range so training is stable. BatchNorm computes the mean and variance of each feature across the batch, which for graphs means across all the nodes in the current mini-batch (possibly from several graphs), and then standardises each feature with those statistics. LayerNorm computes the statistics across the features of one node, so it does not depend on the other nodes in the batch. This is why LayerNorm is common in transformers and graph transformers (section 17), where the batch can contain sets of nodes of very different sizes. A small constant \(\varepsilon\) is added to the variance to avoid dividing by zero.</p>
+<p>Worked example, standardising four numbers: take the first feature of A, B, C and D, namely \(1,\ 0,\ 1,\ 2\).</p>
+<ol>
+<li><b>Mean:</b> \(\mu=(1+0+1+2)/4=1\).</li>
+<li><b>Variance with 1/n:</b> \(\sigma^2=\big[(1-1)^2+(0-1)^2+(1-1)^2+(2-1)^2\big]/4=2/4=0.5\). (With \(1/(n-1)\) the sample variance would be \(2/3\); the normalisation here uses \(1/n\).)</li>
+<li><b>Standard deviation:</b> \(\sigma=\sqrt{0.5}\approx 0.7071\).</li>
+<li><b>Normalised values:</b> \(\hat x=(x-\mu)/\sigma=(0,\ -1.4142,\ 0,\ 1.4142)\).</li>
+</ol>
+<p>Check: the normalised values have mean 0 and variance \((0+2+0+2)/4=1\). In practice a learned scale \(\gamma\) and shift \(\beta\) follow, but they are left out here.</p>
+
+<h3>6. How many layers? Reach grows by one hop per layer</h3>
+<p>After L layers of message passing, a node's representation can depend only on nodes within L hops. Using the adjacency matrix with self-loops \(\hat A = A + I\), the set of nodes reachable within k hops is the non-zero pattern of \(\hat A^{\,k}\). The table lists these sets for each starting node.</p>
+<div class="tw"><table class="t"><thead><tr><th>Start</th><th>k = 0</th><th>k = 1</th><th>k = 2</th><th>k = 3</th><th>k = 4</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>A (1)</td><td>A, B, C (3)</td><td>A, B, C, D (4)</td><td>all 5</td><td>all 5</td></tr>
+<tr><td>B</td><td>B (1)</td><td>A, B, C (3)</td><td>A, B, C, D (4)</td><td>all 5</td><td>all 5</td></tr>
+<tr><td>C</td><td>C (1)</td><td>A, B, C, D (4)</td><td>all 5</td><td>all 5</td><td>all 5</td></tr>
+<tr><td>D</td><td>D (1)</td><td>C, D, E (3)</td><td>all 5</td><td>all 5</td><td>all 5</td></tr>
+<tr><td>E</td><td>E (1)</td><td>D, E (2)</td><td>C, D, E (3)</td><td>all 5</td><td>all 5</td></tr>
+</tbody></table></div>
+<p>The number in brackets is the size of the reachable set, self included. The graph diameter (the largest shortest-path distance between any two nodes) is <b>3</b>: the shortest path from A to E is A–C–D–E, and B to E is also 3 hops. The eccentricities are A 3, B 3, C 2, D 2, E 3. So a 3-layer GNN gives every node the whole graph in this toy example, and a 2-layer GNN leaves A and B out of E's view and E out of the view of A and B.</p>
+<p>More layers are not free. Each extra layer adds a smoothing step (section 10), so a deep stack of local layers can make nodes look alike even when they are far apart. The receptive field (table) and the smoothing are two sides of the same depth choice.</p>
+
+<h3>7. What RelGT does not change</h3>
+<p>RelGT (section 18) is a different <i>layer</i> design: local tokens with full attention inside a sample, plus global centroids. It does not remove any of the inputs that the earlier parts needed, and this section is honest about that.</p>
+<ul>
+<li><b>It still needs the entity graph.</b> Someone has to turn the relational tables into nodes (one per row) and edges (one per foreign-key link). If the keys are wrong, the graph is wrong, and RelGT will sample the wrong neighbourhood.</li>
+<li><b>It still needs time-aware sampling.</b> For a seed at prediction time T, only rows with timestamps up to T may enter the sample (Parts 14 and 19). The architecture cannot detect a leak that the sampler lets through.</li>
+<li><b>It still needs a task table.</b> The label, its time window and the list of seed entities define what the model is asked to predict. A wrong label definition gives a well-trained model for the wrong question.</li>
+<li><b>It does not make the arithmetic cheaper for free.</b> Attention over K tokens costs on the order of \(K^2\) per seed, so the sample size K is still a design decision.</li>
+</ul>
+<p>The claims in this list are about inputs and pipeline, not benchmark results. Reported performance is covered in section 22.</p>
+</section>

@@ -1,0 +1,164 @@
+<!--TOC:<div class="grp">Practice</div><a href="#practice">25 · Practice problems</a>-->
+<section id="practice">
+<h2><span class="num">25</span>Practice problems with full solutions</h2>
+<p>Fourteen problems, in roughly increasing difficulty. Problems 1 to 6 use the toy graph of section 2 (nodes A to E and the features X) with the weights W1 and W2 of sections 5 and 6. Problems 7 and 8 are about the loss and its gradient, 9 is one attention step, 10 to 12 use the mini shop database, 13 is RelGT cost counting, and 14 is a short conceptual question. Try each problem on paper first, then open the solution. Every number in the solutions was computed in code and recomputed a second way (matrix form against element-wise loops, or finite differences) before it was written here. Numbers are shown to 4 decimals unless noted.</p>
+
+<div class="box note"><span class="t">Problem 1 · Warm-up</span>Using the toy graph (edges A-B, A-C, B-C, C-D, D-E): (a) write row C of the adjacency matrix \(A\), with the columns in the order A, B, C, D, E; (b) find \(\deg(C)\); (c) find the row sum of \(A\) for row C and compare it with \(\deg(C)\).
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>(a) Node C is joined to A (edge A-C), to B (edge B-C) and to D (edge C-D), and to nothing else. So \(A_{C\cdot}=[1,\,1,\,0,\,1,\,0]\), with a 1 in the columns A, B and D, and 0 for C itself and E.</p>
+<p>(b) \(\deg(C)=\) number of neighbours \(=3\).</p>
+<p>(c) The row sum is \(1+1+0+1+0=3\), which equals \(\deg(C)\). For a simple undirected graph, the row sum of \(A\) is always the degree.</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 2 · Sum aggregation with a self-loop</span>Compute one layer of <i>sum</i> aggregation for node E, with the self-loop included (so the sum runs over \(\{E\}\) and its neighbours). Then apply \(W_1\) and ReLU. Use \(X\) (section 2) and \(W_1\) (section 5).
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>Features: \(x_E=[0,2]\), \(x_D=[2,0]\). Node E has one neighbour (D) plus its own self-loop, so
+\[ S_E=x_E+x_D=[0+2,\;2+0]=[2,\,2]. \]
+Apply \(W_1=\begin{pmatrix}1&amp;-0.8\\0.5&amp;1\end{pmatrix}\) with row-vector convention \(S_E W_1\):
+\[ [2,2]\begin{pmatrix}1&amp;-0.8\\0.5&amp;1\end{pmatrix}=[2\cdot1+2\cdot0.5,\;2\cdot(-0.8)+2\cdot1]=[3.0000,\;0.4000]. \]
+ReLU leaves both entries unchanged (both are positive), so \(h_E=[3.0000,\,0.4000]\).</p>
+<p>Second way (element-wise loop): the first output coordinate is \(2\cdot1+2\cdot0.5=3\) and the second is \(2\cdot(-0.8)+2\cdot1=0.4\). Same result.</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 3 · Mean aggregation</span>For node D, compute the <i>mean</i> aggregation over \(\{D\}\) together with its neighbours C and E, then apply \(W_1\) and ReLU. State the divisor.
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>Node D has neighbours C and E, and it includes itself, so the set has \(\deg(D)+1=3\) members. Features: \(x_D=[2,0]\), \(x_C=[1,1]\), \(x_E=[0,2]\).
+\[ \bar S_D=\frac{1}{3}\big([2,0]+[1,1]+[0,2]\big)=\frac{1}{3}[3,3]=[1.0000,\,1.0000]. \]
+Then \([1,1]\,W_1=[1\cdot1+1\cdot0.5,\;1\cdot(-0.8)+1\cdot1]=[1.5000,\,0.2000]\). ReLU leaves it unchanged, so \(h_D=[1.5000,\,0.2000]\).</p>
+<p>Second way: the mean is computed coordinate by coordinate, \((2+1+0)/3=1\) and \((0+1+2)/3=1\), then the same product. The divisor is 3, not 2, because the self-loop counts.</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 4 · GCN edge weights and the aggregate for A</span>With the symmetric normalisation \(P=\tilde D^{-1/2}(A+I)\tilde D^{-1/2}\) (degrees \(\tilde d\) include the self-loop), compute the three weights in row A of \(P\) (\(P_{AA}\), \(P_{AB}\), \(P_{AC}\)), then the aggregate \((PX)_A\) and the layer output \(h_A=\mathrm{ReLU}((PX)_A W_1)\).
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>Self-loop degrees: \(\tilde d_A=\deg(A)+1=3\) (neighbours B and C), \(\tilde d_B=3\) (neighbours A and C), \(\tilde d_C=4\) (neighbours A, B, D).</p>
+<p>Edge weights \(P_{uv}=1/\sqrt{\tilde d_u\tilde d_v}\):
+\[ P_{AA}=\frac{1}{3}=0.3333,\qquad P_{AB}=\frac{1}{\sqrt{3\cdot3} }=\frac{1}{3}=0.3333,\qquad P_{AC}=\frac{1}{\sqrt{3\cdot4} }=\frac{1}{\sqrt{12} }=0.2887. \]
+Aggregate, with \(x_A=[1,0]\), \(x_B=[0,1]\), \(x_C=[1,1]\):
+\[ (PX)_A=0.3333\,[1,0]+0.3333\,[0,1]+0.2887\,[1,1]=[0.3333+0.2887,\;0.3333+0.2887]=[0.6220,\,0.6220]. \]
+Layer output: \([0.6220,0.6220]\,W_1=[0.6220\cdot1+0.6220\cdot0.5,\;0.6220\cdot(-0.8)+0.6220\cdot1]=[0.9330,\,0.1244]\). Both entries are positive, so ReLU does nothing: \(h_A=[0.9330,\,0.1244]\).</p>
+<p>Second way: the matrix product \(PX\) (row A) computed from the full matrix \(P\) gives \([0.6220,0.6220]\) as well, and the code value \(H_{\text{gcn} }\) for node A is \([0.9330,0.1244]\), as computed from \(\mathrm{ReLU}(PXW_1)\) in the same way.</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 5 · Two-layer receptive field</span>In a two-layer GNN, which nodes can influence the output at E? Justify with hop distances. Then check it with the two-hop entries of \(P^2\): which entries of row E are non-zero?
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>Hop distances from E: D is 1 hop away (edge D-E). C is 2 hops away (E-D-C). A and B are 3 hops away (E-D-C-A, and E-D-C-B). After two layers, information travels at most 2 hops, so only nodes within 2 hops can influence E. Answer: <b>{C, D, E}</b> (E itself through its self-loop). A and B cannot influence E in two layers.</p>
+<p>Check with \(P^2\): row E of \(P^2\) is the two-step mixing, so its non-zero entries are the nodes that can reach E in two steps. Using \(P_{ED}=1/\sqrt{2\cdot3}=0.4082\) and \(P_{EE}=1/2\), \(P_{DD}=1/3\), \(P_{DC}=1/\sqrt{3\cdot4}=0.2887\):
+\[ (P^2)_{EE}=P_{EE}^2+P_{ED}^2=0.25+0.1667=0.4167,\qquad (P^2)_{ED}=P_{EE}P_{ED}+P_{ED}P_{DD}=0.2041+0.1361=0.3402,\qquad (P^2)_{EC}=P_{ED}P_{DC}=0.4082\cdot0.2887=0.1179. \]
+Entries \((P^2)_{EA}\) and \((P^2)_{EB}\) are exactly 0. So row E of \(P^2\) is \([0,\,0,\,0.1179,\,0.3402,\,0.4167]\) over A, B, C, D, E, and the non-zero set is {C, D, E}, matching the hop count.</p>
+<p>Second way: \((A+I)^2\) has row E equal to \([0,0,1,2,2]\), with the same zero pattern (the walk counts are 1 to C, 2 to D, 2 to E).</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 6 · GraphSAGE update for node B</span>Use the GraphSAGE update \(h_v=\mathrm{ReLU}(x_v W_{\text{self} }+\bar x_{\mathcal N(v)}W_{\text{nbr} })\) with \(W_{\text{self} }=I\) and \(W_{\text{nbr} }=\begin{pmatrix}0.5&amp;0.5\\-0.5&amp;0.5\end{pmatrix}\) (the same weights as section 7). Compute \(h_B\), where \(\bar x_{\mathcal N(B)}\) is the mean over the neighbours of B only (no self).
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>Neighbours of B: A and C. Mean: \(\bar x=\tfrac12\big([1,0]+[1,1]\big)=[1.0000,\,0.5000]\).</p>
+<p>Self term: \(x_B W_{\text{self} }=[0,1]\,I=[0.0000,\,1.0000]\).</p>
+<p>Neighbour term: \([1,\,0.5]\begin{pmatrix}0.5&amp;0.5\\-0.5&amp;0.5\end{pmatrix}=[1\cdot0.5+0.5\cdot(-0.5),\;1\cdot0.5+0.5\cdot0.5]=[0.2500,\,0.7500]\).</p>
+<p>Sum: \([0.2500,\,1.0000+0.7500]=[0.2500,\,1.7500]\). ReLU leaves it unchanged, so \(h_B=[0.2500,\,1.7500]\).</p>
+<p>Second way: the element-wise form gives the same two numbers, and the code value \(H_{\text{sage} }\) for node B (the GraphSAGE layer of Section 7) is \([0.2500,1.7500]\).</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 7 · Softmax and cross-entropy</span>A node has logits \(z=[2.0,\;0.5,\;-1.0]\) over three classes, and its true class is class 1 (the middle one, counting from 0). Compute the softmax probabilities to 4 decimals and the cross-entropy loss \(-\ln p_1\). Then recompute the loss with the log-sum-exp form, as a check.
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>Exponentials: \(e^{2.0}=7.3891\), \(e^{0.5}=1.6487\), \(e^{-1.0}=0.3679\). Sum \(=7.3891+1.6487+0.3679=9.4057\).</p>
+<p>Probabilities: \(p=\big(7.3891/9.4057,\;1.6487/9.4057,\;0.3679/9.4057\big)=(0.7856,\;0.1753,\;0.0391)\). They sum to 1.0000.</p>
+<p>Loss: \(\mathcal L=-\ln p_1=-\ln 0.1753=1.7413\).</p>
+<p>Second way (log-sum-exp): \(\ln\sum_k e^{z_k}=\ln 9.4057=2.2413\), and \(\mathcal L=2.2413-z_1=2.2413-0.5000=1.7413\). Same.</p>
+<p>The loss is large because the model gave the true class only 0.1753.</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 8 · Gradient of the cross-entropy with respect to the logits</span>A batch has two labelled nodes. Their logit rows are \(Z=\begin{pmatrix}1.0&amp;0.0&amp;-1.0\\0.5&amp;2.0&amp;0.0\end{pmatrix}\) and their labels are \(y=(0,\,2)\). The loss is the mean over the two nodes, \(\mathcal L=\tfrac12\sum_i-\ln p_{i,y_i}\). Find the probabilities, the loss, and \(\partial\mathcal L/\partial Z\).
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>Row 1: \(e^{1}=2.7183\), \(e^{0}=1.0000\), \(e^{-1}=0.3679\); sum \(4.0862\). \(p_1=(0.6652,\;0.2447,\;0.0900)\).</p>
+<p>Row 2: \(e^{0.5}=1.6487\), \(e^{2}=7.3891\), \(e^{0}=1.0000\); sum \(10.0378\). \(p_2=(0.1643,\;0.7361,\;0.0996)\).</p>
+<p>Loss: \(\mathcal L=\tfrac12\big(-\ln 0.6652-\ln 0.0996\big)=\tfrac12\big(0.4076+2.3064\big)=1.3570\).</p>
+<p>Gradient: for softmax with cross-entropy, \(\partial\mathcal L/\partial z_{i,k}=(p_{i,k}-\mathbb 1[k=y_i])/n\) with \(n=2\).</p>
+<p>Row 1 (label 0): \(\big((0.6652-1)/2,\;0.2447/2,\;0.0900/2\big)=(-0.1674,\;0.1224,\;0.0450)\).</p>
+<p>Row 2 (label 2): \(\big(0.1643/2,\;0.7361/2,\;(0.0996-1)/2\big)=(0.0821,\;0.3681,\;-0.4502)\).</p>
+<p>Check: each gradient row sums to zero (\(-0.1674+0.1224+0.0450=0\); \(0.0821+0.3681-0.4502=0\)), as it must, since adding the same constant to all logits of a row changes nothing. Second way: central finite differences with step \(10^{-6}\) on the entries (1,1), (2,3) and (1,3) agree with the formula to better than \(10^{-6}\).</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 9 · One scaled dot-product attention step</span>One query \(q=[1,\,2]\) attends to three keys \(K=\begin{pmatrix}1&amp;0\\0&amp;1\\1&amp;1\end{pmatrix}\) with values \(V=\begin{pmatrix}1&amp;0\\0&amp;1\\2&amp;2\end{pmatrix}\), and the key dimension is \(d_k=2\). Compute the three scaled scores \(q\cdot k_j/\sqrt{d_k}\), the softmax row \(\alpha\), and the output \(\sum_j\alpha_j v_j\).
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>Dot products: \(q\cdot k_1=1\), \(q\cdot k_2=2\), \(q\cdot k_3=3\). Divide by \(\sqrt{2}=1.4142\): scores \(=(0.7071,\;1.4142,\;2.1213)\).</p>
+<p>Exponentials: \(e^{0.7071}=2.0281\), \(e^{1.4142}=4.1133\), \(e^{2.1213}=8.3421\); sum \(=14.4835\).</p>
+<p>Softmax row: \(\alpha=(2.0281/14.4835,\;4.1133/14.4835,\;8.3421/14.4835)=(0.1400,\;0.2840,\;0.5760)\). These sum to 1.0000.</p>
+<p>Output: \(\alpha_1 v_1+\alpha_2 v_2+\alpha_3 v_3=0.1400[1,0]+0.2840[0,1]+0.5760[2,2]\). Using the exact weights (0.140029, 0.283995, 0.575975) the output is \([1.2920,\;1.4359]\). Using the rounded weights by hand you get \([1.2920,\;1.4360]\), because the second coordinate is \(0.2840+2\cdot0.5760=1.4360\) with rounded inputs; the exact value is \(1.4359\).</p>
+<p>Second way: the scores were also computed one key at a time with an explicit sum over the two coordinates, and the output with an explicit loop over j and coordinate k; both agree with the matrix form.</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 10 · Size of a sampled computation tree</span>A GNN samples 3 neighbours for each node in layer 1 (fan-out 3), and 2 neighbours for each node in layer 2 (fan-out 2). Starting from one seed node, how many nodes are in the computation tree (counting the seed, with repeats allowed in the tree)? How many message edges does the tree contain?
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>Level 0: the seed, 1 node. Level 1: each level-0 node has 3 sampled neighbours, so \(1\cdot3=3\) nodes. Level 2: each level-1 node has 2 sampled neighbours, so \(3\cdot2=6\) nodes.</p>
+<p>Total: \(1+3+6=10\) nodes. Each non-seed node sends one message to its parent, so there are \(3+6=9\) edges.</p>
+<p>Note: the count is \(1+f_1+f_1f_2\), so it grows exponentially with the number of layers. This is the reason RelGT samples a fixed-size set of nodes instead of growing a full tree.</p>
+<p>Second way: a loop that builds the levels, multiplying by the fan-out at each step, gives level sizes (1, 3, 6) and totals 10 nodes and 9 edges.</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 11 · Legal rows for seed c3 on day 25 and day 40</span>In the mini shop database (customers c1 to c3, products p1 to p3, transactions t1 to t6), node timestamps are: c1 day 0, c2 day 3, c3 day 20, p1 to p3 day 0, t1 day 5, t2 day 12, t3 day 15, t4 day 30, t5 day 33, t6 day 55. Edges: t1 joins c1-p1, t2 joins c1-p2, t3 joins c2-p2, t4 joins c1-p3, t5 joins c3-p1, t6 joins c1-p1. The sampler keeps only nodes with timestamp at most the prediction day, and takes at most 2 hops from the seed. Which rows are legal for seed c3 on day 25, and which on day 40? Apply the sampling rule of section 19: only rows with timestamp at most the prediction day, at most 2 hops from the seed.
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p><b>Day 25.</b> Keep nodes with timestamp at most 25. c3 (day 20) is legal. Its only edge is t5 (day 33), which is not legal yet, so it is dropped together with everything reachable only through it. Sample: <b>{c3}</b>.</p>
+<p><b>Day 40.</b> c3 (20), t5 (33) and p1 (0) are all legal. From c3, t5 is at hop 1. From t5, p1 is at hop 2. The next node, t1 (c1 via p1), would be at hop 3, so it is out of range. t6 (day 55) is not legal, because 55 is after day 40. Sample: <b>{c3 at hop 0, t5 at hop 1, p1 at hop 2}</b>.</p>
+<table class="t"><thead><tr><th>Seed c3, day</th><th>Legal rows (hop)</th><th>Count</th></tr></thead><tbody>
+<tr><td>25</td><td>c3 (0)</td><td>1</td></tr>
+<tr><td>40</td><td>c3 (0), t5 (1), p1 (2)</td><td>3</td></tr>
+</tbody></table>
+<p>A program that implements the same rule (filter by time, then breadth-first search to 2 hops) returns the same two samples.</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 12 · Why t6 must be hidden for seed c1 on day 40</span>Seed c1 is predicted on day 40. Its label is defined by what happens later, and the transaction t6 (day 55, joining c1 and p1) is the event that defines it. Explain why t6 must be excluded from the input, and show what the sampler returns for c1 on day 40 and on day 60.
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>t6 has timestamp 55. On day 40 it is in the future, so the time rule (keep only timestamps at most the prediction day) removes it. If it were visible, the model would see a row that exists only because the outcome happened (a purchase after day 40), and the prediction would be trivially correct for the wrong reason. That is <b>target leakage</b>: the model is evaluated on information it would not have on the day the prediction is made.</p>
+<p>Sampling for c1 on day 40 (2 hops, time-legal): hop 1 = t1 (day 5), t2 (day 12), t4 (day 30); hop 2 = p1, p2, p3 (all day 0). Result: <b>{c1, t1, t2, t4, p1, p2, p3}</b>, 7 tokens, with no t6.</p>
+<p>Sampling on day 60: t6 (day 55) becomes legal and is a direct neighbour of c1, so it enters at hop 1. Within a sample, nodes are ordered by hop first, so t6 comes before the hop-2 products. (This answer uses no cap on K; if K were capped at 6, the hop-ordered cut would drop p3.) The result is 8 tokens: the same 7 plus t6. The difference in one line: t6 is present on day 60 only, which is exactly the leak to avoid.</p>
+<p>A program implementing the same rule returns exactly these two samples.</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 13 · RelGT cost counting</span>In RelGT, each seed has K sampled nodes plus the seed itself. Those \(n=K+1\) tokens attend to each other in full (all pairs). Each token is built from 5 pieces (feature, type, hop, time, subgraph PE). For one attention head in one local layer, count (a) the number of tokens, (b) the number of query-key pairs (attention score entries), and (c) the number of token pieces, for \(K=300\) and for \(K=100\). Then give the ratio of pair counts. Use 4 decimals.
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>Tokens: \(n=K+1\). For \(K=300\), \(n=301\). For \(K=100\), \(n=101\).</p>
+<p>Pairs (full attention is an \(n\times n\) score matrix): \(301^2=90601\) and \(101^2=10201\).</p>
+<p>Pieces: \(5n\). For \(K=300\), \(5\cdot301=1505\). For \(K=100\), \(5\cdot101=505\).</p>
+<table class="t"><thead><tr><th>K</th><th>Tokens n = K+1</th><th>Pairs n²</th><th>Pieces 5n</th></tr></thead><tbody>
+<tr><td>300</td><td>301</td><td>90601</td><td>1505</td></tr>
+<tr><td>100</td><td>101</td><td>10201</td><td>505</td></tr>
+</tbody></table>
+<p>Ratio of pair counts: \(90601/10201=8.8816\). Ratio of piece counts: \(1505/505=2.9802\). Going from K=100 to K=300 nearly triples the tokens and multiplies the attention work by about 8.88, since the score matrix grows with the square. This is why RelGT keeps K small and fixed.</p>
+<p>Second way: the pair count was computed both as \(n\cdot n\) and by a double loop over query and key indices, with the same result.</p>
+</div>
+</details></div>
+
+<div class="box note"><span class="t">Problem 14 · Why the random features in the subgraph PE are resampled</span>In the subgraph positional encoding, each node first gets a random vector \(z_v\), and the encoding is built by aggregating those random vectors over the sampled subgraph. The vectors are redrawn at every training step. Explain in a few sentences why that is useful, and say what quantity stays stable across draws.
+<details><summary>Solution</summary>
+<div class="box hand"><span class="t">By hand</span>
+<p>The random vectors are identifiers with no meaning of their own. They exist only to break symmetries: without them, structurally identical nodes (such as t1, t2 and t4 in section 19) get identical encodings. But a <b>single fixed</b> random draw would assign those identifiers according to an arbitrary node numbering, so the encoder's output would depend on how the nodes happen to be ordered. That destroys permutation equivariance (section 3), the property a graph model should have, and it lets the network memorise node-specific random numbers that mean nothing on other nodes or other graphs.</p>
+<p>Redrawing the vectors independently at every training step removes that shortcut. The model can only rely on what survives across draws, namely the graph structure itself, while still receiving enough randomness to tell symmetric nodes apart within one step. The RelGT paper describes exactly this: a fixed random initialisation would destroy permutation equivariance, so the random features are resampled at every training step, which approximately preserves equivariance while keeping the expressiveness gain of random features (Sato et al., 2021).</p>
+<p>Note: the worked example on this page uses one fixed, seeded draw so that every number can be checked by hand.</p>
+</div>
+</details></div>
+
+</section>

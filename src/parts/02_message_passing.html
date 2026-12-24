@@ -1,0 +1,94 @@
+<!--TOC:<div class="grp">Message passing</div><a href="#mp">4 · The message-passing idea</a><a href="#sumhand">5 · One layer by hand</a><a href="#gcn">6 · GCN: normalised sums</a><a href="#sage">7 · GraphSAGE</a><a href="#gat">8 · GAT: learned attention</a><a href="#express">9 · What GNNs cannot see</a><a href="#depth">10 · Why deep GNNs struggle</a>-->
+<section id="mp">
+<h2><span class="num">4</span>The message-passing idea</h2>
+<p>Almost every GNN layer fits one template (Gilmer et al., 2017). For every node v, in parallel:</p>
+<ol>
+<li><b>Message.</b> Each neighbour u prepares a message from its current feature (often just the feature itself, scaled).</li>
+<li><b>Aggregate.</b> Node v combines all incoming messages with an order-independent operation: sum, mean, or max.</li>
+<li><b>Update.</b> Node v mixes the aggregate with its own feature through a learnable weight matrix and a nonlinearity.</li>
+</ol>
+⟦dm(r"\mathbf{h}_v^{(\ell+1)}=\sigma\Big(\ \mathrm{UPDATE}\big(\mathbf{h}_v^{(\ell)},\ \underbrace{\mathrm{AGG}_{u\in\mathcal{N}(v)}\ \mathrm{MSG}(\mathbf{h}_u^{(\ell)})}_{\text{what the neighbours say}}\big)\Big)")⟧
+<p>Stacking ℓ layers lets information travel ℓ edges. The set of nodes that can influence v after ℓ layers is its <b>ℓ-hop neighbourhood</b>, also called its <b>receptive field</b>. The architectures in the next sections differ only in how they fill in MSG, AGG and UPDATE.</p>
+<div class="lab"><div class="lt"><span class="tag">LAB</span><b>Message-passing explorer</b><span class="small">Click a node. Change the aggregator and see exactly which neighbours contribute and with what weight.</span></div>
+<div data-w="mp"></div></div>
+</section>
+
+<section id="sumhand">
+<h2><span class="num">5</span>One layer, computed by hand</h2>
+<p>Start with the simplest layer: add up the node's own feature and its neighbours' features, multiply by a weight matrix W, then apply ReLU, which replaces every negative number by 0. We use</p>
+⟦dm("W_1=" + bm(c.W1) + r"\qquad \mathrm{ReLU}(z)=\max(0,z)")⟧
+<h3>Node C, step by step</h3>
+<p>Node C has neighbours A, B and D, and itself. The self-loop version of the sum is <code>s_C = x_C + x_A + x_B + x_D</code>.</p>
+⟦trace_sum_C()⟧
+<p>Notice what ReLU did. The second coordinate was −1.2 and became 0: the neuron "switched off" for this node. This is the nonlinearity that lets stacked layers represent more than a single linear map.</p>
+<h3>All nodes at once: the matrix form</h3>
+<p>Doing this node by node is slow, but it is just matrix multiplication. The sum over a node and its neighbours is exactly row v of <code>Â X</code>, because row v of Â has a 1 at every position we want to add. So one layer is</p>
+⟦dm(r"H'=\mathrm{ReLU}\big(\hat{A}\,X\,W_1\big),\qquad \hat{A}X=" + bm(c.S_sum) + r"\ \Rightarrow\ H'=" + bm(c.H_sum))⟧
+<p>Row C of the result, ⟦vl(c.H_sum[2])⟧, equals what we computed by hand above. The loop and the matrix product are the same calculation; frameworks use the matrix form because GPUs do it fast.</p>
+<div class="box pitfall"><span class="t">Pitfall</span>Plain sums make high-degree nodes produce huge values: a hub with 1,000 neighbours, whose neighbours have features of similar size, has an aggregate about 1,000 times larger than a leaf's. Training becomes unstable and the model confuses "many neighbours" with "large features". Mean aggregation fixes the scale but throws away the degree. For node C the mean version is below.</div>
+⟦trace_mean_C()⟧
+</section>
+
+<section id="gcn">
+<h2><span class="num">6</span>GCN: normalise by both ends of each edge</h2>
+<p>The Graph Convolutional Network (Kipf and Welling, 2017) fixes the scale problem symmetrically. An edge between i and j gets the weight <code>1 / √(d̃ᵢ · d̃ⱼ)</code>, using the self-loop degrees. A message is damped if either end is a busy hub. In matrix form:</p>
+⟦dm(r"P=\tilde{D}^{-1/2}\,\hat{A}\,\tilde{D}^{-1/2},\qquad H^{(\ell+1)}=\mathrm{ReLU}\big(P\,H^{(\ell)}\,W^{(\ell)}\big)")⟧
+<h3>Building P</h3>
+<p>The self-loop degrees are ⟦im(r"\tilde d=" + rv(c.dt))⟧. Entry (i, j) of P is Â<sub>ij</sub>/√(d̃ᵢd̃ⱼ):</p>
+⟦dm("P=" + bm(c.P))⟧
+<p>Spot checks: P<sub>AA</sub> = 1/√(3·3) = 1/3 = ⟦f(1/3)⟧. P<sub>AC</sub> = 1/√(3·4) = 1/√12 = ⟦f(1/np.sqrt(12))⟧. P<sub>CC</sub> = 1/√(4·4) = 0.25. P<sub>DE</sub> = 1/√(3·2) = 1/√6 = ⟦f(1/np.sqrt(6))⟧. P is symmetric. Zero entries mean "not adjacent".</p>
+<h3>Node C by hand</h3>
+⟦trace_gcn_C()⟧
+<h3>Two layers: information moves two hops</h3>
+<p>Layer 1 produced H¹ = ReLU(PXW₁):</p>
+⟦dm(r"H^{1}=" + bm(c.H_gcn))⟧
+<p>Now apply a second layer with a new weight matrix</p>
+⟦dm("W_2=" + bm(c.W2) + r"\ \Rightarrow\ H^{2}=\mathrm{ReLU}(P\,H^{1}\,W_2)=" + bm(c.H2_gcn))⟧
+<div class="box intuition"><span class="t">Intuition</span>Look at the zero pattern of P: node E has no connection to A, B or C. After one layer, E's row depends only on D and E. After two layers, row E of P·H¹ still reads only H¹<sub>D</sub> and H¹<sub>E</sub>, but H¹<sub>D</sub> already contains information from C (D's neighbour). So E now knows about C, two hops away (E–D–C). A and B are three hops from E, and E only learns about them in a third layer: the non-zero pattern of row E of P, P² and P³ is {D, E}, {C, D, E} and {A, B, C, D, E} (checked in code). After L layers a node knows about its L-hop neighbourhood, and no further.</div>
+</section>
+
+<section id="sage">
+<h2><span class="num">7</span>GraphSAGE: keep self and neighbours apart</h2>
+<p>GraphSAGE (Hamilton et al., 2017) separates a node's own feature from the aggregated neighbour feature and gives each its own weights. This lets the model decide how much to trust the neighbourhood versus itself. It is also the layer used by the standard relational-deep-learning baseline that RelGT is compared against.</p>
+⟦dm(r"\mathbf{h}'_v=\mathrm{ReLU}\Big(\mathbf{h}_v W_{\text{self}}+\operatorname{mean}_{u\in\mathcal{N}(v)}(\mathbf{h}_u)\,W_{\text{nbr}}\Big)")⟧
+<p>With W<sub>self</sub> = I (identity) and W<sub>nbr</sub> = ⟦im(bm(c.Wn))⟧, node C has neighbours A, B, D (no self-loop in the neighbour mean):</p>
+⟦dm(r"\operatorname{mean}=\tfrac13\big(" + rv(c.X[0]) + "+" + rv(c.X[1]) + "+" + rv(c.X[3]) + r"\big)=" + rv(c.Mn[2]) + r"\ \Rightarrow\ \mathbf{h}'_C=\mathrm{ReLU}\big(" + rv(c.X[2]) + "+" + rv(c.Mn[2] @ c.Wn) + r"\big)=" + rv(c.H_sage[2]))⟧
+<p>All five nodes: ⟦im(r"H'=" + bm(c.H_sage))⟧. Because GraphSAGE only needs a node's neighbours, it can <b>sample</b> a fixed number of them per layer instead of using all of them. That is what makes it scale to huge graphs, and section 12 returns to it.</p>
+</section>
+
+<section id="gat">
+<h2><span class="num">8</span>GAT: let the network choose whom to listen to</h2>
+<p>In GCN the weight of each neighbour is fixed by the graph structure. The Graph Attention Network (Veličković et al., 2018) learns it. For node v and neighbour u (including v itself), first transform features, <code>zᵢ = xᵢW</code>. Then compute a score, normalise the scores of v's neighbours with softmax, and take the weighted sum:</p>
+⟦dm(r"e_{vu}=\mathrm{LeakyReLU}\big(\mathbf{a}^{\top}[\mathbf{z}_v\,\|\,\mathbf{z}_u]\big),\quad \alpha_{vu}=\frac{\exp(e_{vu})}{\sum_{k\in\mathcal{N}(v)\cup\{v\}}\exp(e_{vk})},\quad \mathbf{h}'_v=\mathrm{ReLU}\Big(\sum_{u}\alpha_{vu}\mathbf{z}_u\Big)")⟧
+<p>LeakyReLU(t) = t if t &gt; 0 else 0.2·t. The vector a (length 2d) is learned; here ⟦im(r"\mathbf{a}=" + rv(c.a_att))⟧. We reuse W₁, so Z = XW₁ has rows:</p>
+⟦dm("Z=" + bm(c.Z))⟧
+<p>For node C the candidates are A, B, D and C itself. With z<sub>C</sub> = ⟦vl(c.Z[2])⟧:</p>
+⟦gat_rows()⟧
+<div class="box hand"><span class="t">By hand</span>The softmax denominator is the sum of the exp(e) column: ⟦f(sum(np.exp(c.gat_e)))⟧. Then α<sub>CB</sub> = ⟦f(np.exp(c.gat_e[1]))⟧ / ⟦f(sum(np.exp(c.gat_e)))⟧ = ⟦f(c.gat_alpha[1])⟧. The four α's sum to 1. The new feature is h'<sub>C</sub> = ReLU(Σ α z) = ReLU(⟦vl((c.gat_alpha[:,None]*c.Z[c.gat_cand]).sum(0))⟧) = <b>⟦vl(c.gat_out)⟧</b>.</div>
+<p>Here the model attends most to B (α = ⟦f(c.gat_alpha[1])⟧) and least to D (α = ⟦f(c.gat_alpha[3])⟧). After training, the weights are whatever minimises the loss. They can hint at which neighbours matter, but attention weights are not a reliable explanation on their own.</p>
+</section>
+
+<section id="express">
+<h2><span class="num">9</span>What message-passing GNNs cannot see</h2>
+<p>A message-passing GNN builds a node's representation from its neighbours' representations. This is closely related to the <b>Weisfeiler-Leman (1-WL) colour refinement</b> test for graph isomorphism: give every node the same starting colour, then repeatedly recolour each node by the pair (its colour, the multiset of its neighbours' colours). Xu et al. (2019) proved that a message-passing GNN is at most as powerful as 1-WL at telling graphs apart.</p>
+<div class="lab"><div class="lt"><span class="tag">LAB</span><b>Weisfeiler-Leman stepper</b><span class="small">Press "Next round" and watch whether the two graphs ever get different colour histograms.</span></div>
+<div data-w="wl"></div></div>
+<div class="box hand"><span class="t">By hand: the 6-cycle versus two triangles</span>Both graphs have 6 nodes, and every node has degree 2. Round 0: all nodes share one colour c. Round 1: every node's signature is (c, {c, c}), identical everywhere, so every node gets the same new colour c1 in both graphs. Round 2: signature (c1, {c1, c1}) again identical. The process never separates them, although one graph is connected and the other is not. Any message-passing GNN produces the same vectors for both. That is a real limitation: for example it cannot count triangles.</div>
+<p>The remedies, which matter for RelGT, add information that breaks these symmetries: <b>positional or structural encodings</b> (the Laplacian eigenvectors of section 17), or <b>random node features</b> (Sato et al., 2021). RelGT uses a small GNN run on random features inside each sampled subgraph for exactly this reason.</p>
+<p>Aggregator choice matters too. A <b>mean</b> cannot tell the neighbour multisets {1, 2} and {1, 1, 2, 2} apart (both have mean 1.5), but a <b>sum</b> can (3 versus 6). A plain <b>sum</b> in turn cannot separate {1, 3} from {2, 2} (both sum to 4), but if each element is first passed through a learned function, say squaring it, the sums become 1² + 3² = 10 and 2² + 2² = 8. This is the idea behind the Graph Isomorphism Network (GIN): sum, with a learned MLP around it, so that different multisets can map to different vectors.</p>
+</section>
+
+<section id="depth">
+<h2><span class="num">10</span>Why deep GNNs struggle: over-smoothing and over-squashing</h2>
+<h3>Over-smoothing</h3>
+<p>Each GCN layer replaces a node's feature by a weighted average of its neighbourhood. Averaging again and again flattens differences. Take the matrix P of section 6 and ignore weights and ReLU for a moment: after k layers the features are <code>Pᵏ x</code>. Since P is symmetric with largest eigenvalue 1 and eigenvector proportional to √d̃, Pᵏx converges to a multiple of √d̃, so xᵢ/√d̃ᵢ becomes the same for every node:</p>
+⟦dm(r"\frac{(P^k x)_i}{\sqrt{\tilde d_i}}\ \xrightarrow{k\to\infty}\ \frac{\sum_j\sqrt{\tilde d_j}\,x_j}{\sum_j\tilde d_j}=" + f(c.smooth_limit, 5) + r"\quad\text{for every node } i\ (\text{first feature of } X).")⟧
+⟦smooth_rows()⟧
+<div class="lab"><div class="lt"><span class="tag">LAB</span><b>Watch the nodes become identical</b></div><div data-w="smooth"></div></div>
+<p>Once nodes look the same, no classifier can tell them apart. This is why many GNNs use only 2 to 4 layers, and why <i>skip connections</i> and <i>normalisation</i> are common.</p>
+<h3>Over-squashing</h3>
+<p>The other limit is about bandwidth. To use information from a node k hops away, a node needs k layers, but the number of nodes inside k hops can grow exponentially while every node's vector keeps a fixed size d. In a binary tree, the number of nodes within k hops of the root is 2<sup>k+1</sup> − 1:</p>
+⟦table(["k hops", "nodes within k hops (binary tree)"], [[k, n] for k, n in c.R["tree_counts"]])⟧
+<p>All of that information must be squeezed through the same d-dimensional vector at each node (Alon and Yahav, 2020). Distant but relevant evidence gets compressed away.</p>
+<div class="box paper"><span class="t">From the paper</span>RelGT's motivation is exactly this pair of limits. The paper's own example is an e-commerce database with customers, transactions and products. It points out that, in a standard GNN, transactions are two hops away from each other and connected only through shared customers, and that products would never interact directly in a two-layer GNN, because their messages must pass through both a transaction and a customer. (In our mini database two transactions can also meet through a shared product; the point is the same: they are never adjacent.) The paper argues that standard GNNs therefore have an information bottleneck for such patterns, and proposes letting all nodes of a sampled neighbourhood attend to each other directly.</div>
+</section>

@@ -1,0 +1,147 @@
+<!--TOC:<div class="grp">RelGT</div><a href="#relgt">18 · RelGT in one page</a><a href="#walk">19 · Hand-computed walk-through</a><a href="#ema">20 · The global centroids</a><a href="#explore">21 · Lab: time-aware sampling</a><a href="#results">22 · Results, cost and caveats</a>-->
+<section id="relgt">
+<h2><span class="num">18</span>RelGT in one page</h2>
+<p><b>RelGT</b>, the Relational Graph Transformer (Dwivedi, Jaladi, Shen, López, Kanatsoulis, Puri, Fey and Leskovec; arXiv 2505.10960; ICLR 2026), is a graph transformer designed for relational entity graphs. Everything in sections 1 to 17 was preparation for its three design decisions.</p>
+<ol>
+<li><b>Tokenise each node into five parts</b> (features, type, hop distance, time, local structure) instead of one feature vector plus one positional encoding, so that heterogeneity, time and topology each get their own learned encoder.</li>
+<li><b>Sample a small, fixed-size, time-legal neighbourhood</b> of K nodes (within 2 hops) for each seed, so cost per seed does not depend on database size, and let those K tokens attend to <b>each other</b> (full local attention).</li>
+<li><b>Also attend to learnable global centroids</b>, so each seed sees a database-wide summary beyond its local sample.</li>
+</ol>
+<figure>
+<svg viewBox="0 0 900 360" width="900" role="img" aria-label="RelGT architecture overview" font-family="Segoe UI,sans-serif">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>
+<g font-size="13" text-anchor="middle">
+<rect x="10" y="40" width="120" height="70" rx="12" fill="var(--panel2)" stroke="var(--line)"/><text x="70" y="70" font-weight="700" fill="var(--ink)">Database</text><text x="70" y="90" fill="var(--mute)">tables + keys + time</text>
+<rect x="165" y="40" width="120" height="70" rx="12" fill="var(--panel2)" stroke="var(--line)"/><text x="225" y="70" font-weight="700" fill="var(--ink)">Entity graph</text><text x="225" y="90" fill="var(--mute)">rows = nodes</text>
+<rect x="320" y="40" width="130" height="70" rx="12" fill="var(--panel2)" stroke="var(--line)"/><text x="385" y="64" font-weight="700" fill="var(--ink)">Sample K nodes</text><text x="385" y="82" fill="var(--mute)">≤ 2 hops, time ≤ T</text><text x="385" y="98" fill="var(--mute)">per seed node</text>
+<rect x="485" y="30" width="180" height="90" rx="12" fill="color-mix(in srgb,var(--acc) 14%,var(--panel))" stroke="var(--acc)"/><text x="575" y="54" font-weight="700" fill="var(--ink)">5-element tokens</text><text x="575" y="73" fill="var(--mute)">feature · type · hop</text><text x="575" y="91" fill="var(--mute)">time · subgraph PE</text><text x="575" y="109" fill="var(--mute)">→ concat → ×O</text>
+<rect x="700" y="30" width="190" height="90" rx="12" fill="color-mix(in srgb,var(--acc2) 16%,var(--panel))" stroke="var(--acc2)"/><text x="795" y="54" font-weight="700" fill="var(--ink)">Local module</text><text x="795" y="73" fill="var(--mute)">L transformer layers</text><text x="795" y="91" fill="var(--mute)">all-pair attention among</text><text x="795" y="109" fill="var(--mute)">the K tokens → pool</text>
+<rect x="700" y="170" width="190" height="90" rx="12" fill="color-mix(in srgb,var(--c-prod) 16%,var(--panel))" stroke="var(--c-prod)"/><text x="795" y="194" font-weight="700" fill="var(--ink)">Global module</text><text x="795" y="213" fill="var(--mute)">attend to B learnable</text><text x="795" y="231" fill="var(--mute)">centroids (EMA k-means</text><text x="795" y="249" fill="var(--mute)">on seed features)</text>
+<rect x="470" y="200" width="150" height="70" rx="12" fill="var(--panel2)" stroke="var(--line)"/><text x="545" y="228" font-weight="700" fill="var(--ink)">concat → FFN</text><text x="545" y="248" fill="var(--mute)">h_out = FFN([loc‖glob])</text>
+<rect x="250" y="200" width="150" height="70" rx="12" fill="var(--panel2)" stroke="var(--line)"/><text x="325" y="228" font-weight="700" fill="var(--ink)">Prediction head</text><text x="325" y="248" fill="var(--mute)">task-specific loss</text>
+<rect x="30" y="200" width="170" height="70" rx="12" fill="var(--panel2)" stroke="var(--line)"/><text x="115" y="228" font-weight="700" fill="var(--ink)">Output</text><text x="115" y="248" fill="var(--mute)">churn? sales? clicks?</text>
+</g>
+<g stroke="var(--mute)" stroke-width="2.2" fill="none" marker-end="url(#ar)"><path d="M130 75H163"/><path d="M285 75H318"/><path d="M450 75H483"/><path d="M665 75H698"/><path d="M795 120V168"/><path d="M700 215H622" /><path d="M468 235H402"/><path d="M250 235H202"/></g>
+<text x="450" y="330" font-size="13" text-anchor="middle" fill="var(--mute)">Local branch (top) summarises the K sampled tokens; its output queries the global centroids (right-bottom); both are combined, then predicted.</text>
+</svg>
+<figcaption>RelGT at a glance (redrawn by the author of this page from the description in the paper's Figures 1 to 3; see the paper for the original figures, CC BY 4.0).</figcaption></figure>
+<h3>The five-element token</h3>
+<p>For a seed node v<sub>i</sub> (the entity we predict for, at its prediction time τ(v<sub>i</sub>)), sample K neighbours v<sub>j</sub>. Each sampled node becomes a token built from five pieces, each with its own encoder that maps it to d numbers:</p>
+<figure>
+<svg viewBox="0 0 900 200" width="900" role="img" aria-label="Token construction" font-family="Segoe UI,sans-serif" font-size="13" text-anchor="middle">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>
+<g>
+<rect x="20" y="50" width="120" height="44" rx="8" fill="var(--c-cust)"/><text x="80" y="70" fill="#fff" font-weight="700">h_feat</text><text x="80" y="87" fill="#fff" font-size="11.5">row's columns</text>
+<rect x="150" y="50" width="120" height="44" rx="8" fill="var(--c-prod)"/><text x="210" y="70" fill="#000" font-weight="700">h_type</text><text x="210" y="87" fill="#000" font-size="11.5">which table</text>
+<rect x="280" y="50" width="120" height="44" rx="8" fill="var(--c-tx)"/><text x="340" y="70" fill="#000" font-weight="700">h_hop</text><text x="340" y="87" fill="#000" font-size="11.5">distance to seed</text>
+<rect x="410" y="50" width="120" height="44" rx="8" fill="#0ea5e9"/><text x="470" y="70" fill="#fff" font-weight="700">h_time</text><text x="470" y="87" fill="#fff" font-size="11.5">τ(v_j) − τ(seed)</text>
+<rect x="540" y="50" width="120" height="44" rx="8" fill="#a855f7"/><text x="600" y="70" fill="#fff" font-weight="700">h_pe</text><text x="600" y="87" fill="#fff" font-size="11.5">local structure</text>
+</g>
+<path d="M340 100V125" stroke="var(--mute)" stroke-width="2" marker-end="url(#ar2)"/>
+<text x="340" y="118" font-size="12" fill="var(--mute)" text-anchor="start" dx="10">concatenate: 5d numbers</text>
+<rect x="250" y="132" width="180" height="40" rx="8" fill="none" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="340" y="157" fill="var(--ink)">[ ‖ ‖ ‖ ‖ ]  ·  O (5d × d)</text>
+<path d="M430 152H520" stroke="var(--mute)" stroke-width="2" marker-end="url(#ar2)"/>
+<rect x="525" y="132" width="140" height="40" rx="8" fill="color-mix(in srgb,var(--acc) 18%,var(--panel))" stroke="var(--acc)"/><text x="595" y="157" fill="var(--ink)" font-weight="700">h_token (d)</text>
+<text x="780" y="76" fill="var(--mute)" font-size="12.5">Each encoder is a separate small</text><text x="780" y="94" fill="var(--mute)" font-size="12.5">learnable map; O mixes them.</text>
+</svg><figcaption>One token is five encoded pieces, concatenated and mixed by a learned matrix O.</figcaption></figure>
+<h3>The equations, one by one</h3>
+<p>These are the paper's Equations 1 to 9 in words and symbols (notation lightly adapted to row vectors).</p>
+<table class="t"><thead><tr><th>#</th><th>Piece</th><th>Formula</th><th>In plain words</th></tr></thead><tbody>
+<tr><td>1</td><td>feature</td><td>⟦im(r"\mathbf{h}_{\text{feat}}=\mathrm{MultiModalEncoder}(\mathbf{x}_{v_j})")⟧</td><td class="l">The row's raw columns (numbers, categories, text, images), each type of column encoded by its own encoder, then merged to d numbers.</td></tr>
+<tr><td>2</td><td>type</td><td>⟦im(r"\mathbf{h}_{\text{type}}=W_{\text{type}}\,\mathrm{onehot}(\phi(v_j))")⟧</td><td class="l">A learned vector per table (customer, product, transaction).</td></tr>
+<tr><td>3</td><td>hop</td><td>⟦im(r"\mathbf{h}_{\text{hop}}=W_{\text{hop}}\,\mathrm{onehot}(p(v_i,v_j))")⟧</td><td class="l">A learned vector per hop distance from the seed.</td></tr>
+<tr><td>4</td><td>time</td><td>⟦im(r"\mathbf{h}_{\text{time}}=W_{\text{time}}\,(\tau(v_j)-\tau(v_i))")⟧</td><td class="l">A linear function of the signed gap between the row's timestamp and the seed time (negative for rows created before the seed time).</td></tr>
+<tr><td>5</td><td>structure</td><td>⟦im(r"\mathbf{h}_{\text{pe}}=\mathrm{GNN}(A_{\text{local}},Z_{\text{random}})_j")⟧</td><td class="l">A light GNN run on the sampled subgraph with random node features.</td></tr>
+<tr><td>6</td><td>token</td><td>⟦im(r"\mathbf{h}_{\text{token}}=O\,[\mathbf{h}_{\text{feat}}\|\mathbf{h}_{\text{type}}\|\mathbf{h}_{\text{hop}}\|\mathbf{h}_{\text{time}}\|\mathbf{h}_{\text{pe}}]")⟧</td><td class="l">Concatenate (5d numbers), mix to d numbers with a learned matrix O.</td></tr>
+<tr><td>7</td><td>local</td><td>⟦im(r"\mathbf{h}_{\text{local}}=\mathrm{Pool}\big(\mathrm{FFN}(\mathrm{Attention}(v_i,\{v_j\}_{j=1}^{K}))^{L}\big)")⟧</td><td class="l">L transformer layers, all K tokens attend to each other, then pool into one vector.</td></tr>
+<tr><td>8</td><td>global</td><td>⟦im(r"\mathbf{h}_{\text{global}}=\mathrm{Attention}(v_i,\{\mathbf{c}_b\}_{b=1}^{B})")⟧</td><td class="l">The seed attends to B centroid vectors that summarise the whole database.</td></tr>
+<tr><td>9</td><td>output</td><td>⟦im(r"\mathbf{h}_{\text{out}}=\mathrm{FFN}([\mathbf{h}_{\text{local}}\|\mathbf{h}_{\text{global}}])")⟧</td><td class="l">Combine both views, then a task head predicts.</td></tr></tbody></table>
+<div class="box paper"><span class="t">From the paper: why random features for the structure piece?</span>The subgraph encoder runs a light GNN on the sampled subgraph's adjacency matrix with <b>randomly initialised node features</b>. Random features break symmetries that message passing alone cannot (the limitation of section 9; Sato et al., 2021). But a fixed random assignment would destroy permutation equivariance, so the random features are <b>resampled independently at every training step</b>, which the paper describes as a relaxed version of learnable positional encodings (Kanatsoulis et al., 2025) that approximately preserves equivariance. In the paper's ablation, removing this subgraph positional encoding degraded performance consistently; the paper's text says this holds across the tasks it tested (its ablation table was not machine-readable for this page, so check it for exceptions).</div>
+</section>
+
+<section id="walk">
+<h2><span class="num">19</span>Hand-computed walk-through on the mini database</h2>
+<p>We now run RelGT's forward pass for <b>customer c₁ at day 40</b> in the mini shop database (section 13), predicting the label "spends more than 100 in the next 30 days", which is <b>y = 1</b> (transaction t₆: amount 120 on day 55). The embedding size is d = 2 so every vector has two numbers.</p>
+<div class="box note"><span class="t">Simplifications, stated honestly</span>This is a <i>didactic</i> version of RelGT: the structure and data flow follow the paper, but sizes and some details are simplified so you can check each step with a pencil. Specifically: (1) d = 2 and one attention head, one layer. (2) The multimodal feature encoder is a single linear map per table. (3) The subgraph PE uses one GCN-style layer on random features. (4) Time differences are divided by 30 only to keep numbers readable. (5) I include the seed itself as a token with hop 0. (6) The paper says "Pool" is a learnable linear combination; I use softmax-normalised learnable scalars. (7) The global query is the seed's local representation. (8) Inside the local attention layer I keep the residual connection but omit LayerNorm and the FFN. (9) All weights are small fixed numbers, not trained; the loss below is that of an untrained model. The paper's code is public (github.com/snap-stanford/relgt) and is the authority on exact details.</div>
+<h3>Step 0: time-aware sampling</h3>
+<p>Seed c₁, T = 40, sample up to K nodes within 2 hops using only rows with timestamp ≤ 40. Hop 1 from c₁ is its transactions t₁, t₂, t₄ (t₆ is hidden). Hop 2 reaches the products p₁, p₂, p₃. Customers c₂ and c₃ are 4 hops away, so they are out of range. Exactly 6 nodes are eligible, so K = 6 and no fallback nodes are needed. Together with the seed itself (which I also include as a token, see the box above) the transformer therefore processes 7 tokens. (If fewer than K existed, the paper pads with randomly chosen nodes.) Tokens are ordered by hop, then by id:</p>
+⟦relgt_sample_table()⟧
+<h3>Step 1: encode the five pieces of each token</h3>
+<p>All parameter matrices are listed in the appendix at the end of this section. Here is token t₁ done completely (the other tokens are identical in method):</p>
+⟦relgt_token_trace("t1")⟧
+<h4>The structural piece (h<sub>pe</sub>) in detail</h4>
+<p>The sampled subgraph has 7 nodes and these edges (keys inside the sample): c₁–t₁, c₁–t₂, c₁–t₄, t₁–p₁, t₂–p₂, t₄–p₃. Its adjacency matrix (rows and columns in token order c₁, t₁, t₂, t₄, p₁, p₂, p₃):</p>
+⟦dm("A_{\\text{local}}=" + bm(RES["Al"], 0))⟧
+<p>Add self-loops and normalise exactly as in GCN (section 6), giving the matrix used below. Each node also receives a random 2-vector Z (resampled at every training step; here one fixed draw):</p>
+⟦pe_trace("t1")⟧
+<div class="box intuition"><span class="t">Why the random numbers help</span>Tokens t₁, t₂ and t₄ are structurally identical: each is linked to c₁ and to exactly one product. A GNN with no random features would produce exactly the same h<sub>pe</sub> for all three, as the left column of this table shows. The random Z gives them different values, so attention can tell them apart:
+⟦pe_symmetry()⟧</div>
+<h4>All five pieces for every token</h4>
+⟦relgt_elements_table()⟧
+<h3>Step 2: concatenate and mix with O</h3>
+<p>Each token's five pieces (2 numbers each) are concatenated to 10 numbers and multiplied by O (10 × 2), giving the token vector h<sub>token</sub>:</p>
+⟦relgt_token_table()⟧
+<h3>Step 3: local attention, all pairs</h3>
+<p>All 7 tokens (seed plus 6) now attend to each other. First each token makes q, k, v with W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub>:</p>
+⟦relgt_qkv_table()⟧
+<p>For the seed token c₁ (the query), the scores against all 7 keys, the softmax weights, and the weighted values are:</p>
+⟦relgt_seed_row()⟧
+<p>The weights sum to ⟦f(RES["A"][0].sum())⟧. The seed pays the most attention to <b>⟦toks[int(RES["A"][0].argmax())]⟧</b> (weight ⟦f(RES["A"][0].max())⟧). Doing the same for every row gives the complete attention matrix. Row = the token asking, column = the token being listened to:</p>
+⟦relgt_attn_heat()⟧
+<p>This is the difference from a GNN that the paper stresses: here t₁ can listen to p₂ or to t₄ in a single layer even though they are not adjacent. A message-passing GNN would need several layers to connect them.</p>
+<p>The layer output adds the residual: H<sup>loc</sup> = h<sub>token</sub> + Σ α v. For the seed row: ⟦vl(RES["Tok"][0])⟧ + ⟦vl(RES["A"][0] @ RES["V"])⟧ = ⟦vl(RES["Hl"][0])⟧.</p>
+<h3>Step 4: pool the tokens into one local vector</h3>
+<p>Weights π are the softmax of 7 learnable scalars (listed in the appendix):</p>
+⟦relgt_pool_table()⟧
+⟦dm(r"\mathbf{h}_{\text{local}}=\sum_j\pi_j H^{\text{loc}}_j=" + rv(RES["hloc"]))⟧
+<h3>Step 5: attend to the global centroids</h3>
+<p>Two centroid vectors c₁, c₂ (B = 2 here; the paper uses B = 4096) are keys and values. The seed's local vector gives the query q = h<sub>local</sub>W<sub>Q</sub><sup>g</sup> = ⟦vl(RES["qg"])⟧:</p>
+⟦relgt_global_table()⟧
+⟦dm(r"\mathbf{h}_{\text{global}}=\sum_b\alpha_b\,\mathbf{v}_b=" + rv(RES["hglob"]))⟧
+<h3>Step 6: combine, predict, measure the loss</h3>
+⟦dm(r"[\mathbf{h}_{\text{local}}\|\mathbf{h}_{\text{global}}]=" + rv(RES["cat"]) + r"\ \xrightarrow{\ W_{\text{out}},\,b_{\text{out}},\,\mathrm{ReLU}\ }\ \mathbf{h}_{\text{out}}=" + rv(RES["hout"]))⟧
+<p>A one-neuron head turns h<sub>out</sub> into a logit ⟦f(RES["logit"])⟧ and, through the sigmoid σ(t) = 1/(1 + e<sup>−t</sup>), into the probability <b>p = ⟦f(RES["p"])⟧</b> that c₁ spends more than 100. The true label is 1, so the loss (binary cross-entropy) is −ln p = <b>⟦f(c.loss_relgt)⟧</b>. The model is untrained, so p is near 0.5. Training would adjust all matrices (W's, O, centroids, head) by backpropagation exactly as in section 11, only with more of them.</p>
+<h3>Step 7: what leakage would have changed</h3>
+<p>If the sampler had ignored time and used T = 60 (so t₆ is visible), the sampled set would become ⟦", ".join(c.leak["toks"])⟧, a different token set, and the prediction would become p = ⟦f(c.leak["p"])⟧. The number moves little here because the weights are untrained, but the principle is the one of section 14: the input would contain a row from the label window.</p>
+<details><summary>Appendix: every parameter used above</summary>
+⟦relgt_param_tables()[0]⟧
+<p>Random structural features Z for this sample (one draw):</p>⟦relgt_param_tables()[1]⟧
+</details>
+</section>
+
+<section id="ema">
+<h2><span class="num">20</span>The global centroids and the EMA k-means update</h2>
+<p>The global module needs vectors that summarise the whole database, without ever loading the whole database. The paper's answer: B <b>centroids</b> that are cluster centres of the seed-node features seen so far, updated during training with an <b>exponential moving average (EMA) k-means</b> on each mini-batch. A centroid is moved a little towards the mean of the batch points assigned to it, so over many batches the centroids drift to stable cluster centres of the data. The exact decay rate is not stated in the text; here is the idea with decay ⟦f(c.R["ema"]["decay"])⟧ on 4 seed features and 2 centroids:</p>
+⟦ema_tables()[0]⟧
+<p>⟦ema_tables()[1]⟧</p>
+<div class="box intuition"><span class="t">Intuition</span>Think of each centroid as a "typical customer type" (for example frequent big spenders versus occasional small buyers). When a seed asks the global module a question, it is really asking "which typical group am I closest to, and what is characteristic of that group?" That information can come from rows that are nowhere near the seed in the graph, which is exactly what the local sample cannot supply.</div>
+<div class="box paper"><span class="t">From the paper</span>The global module is described as adapted from earlier graph transformers (Kong et al., 2023; Dwivedi et al., 2023). In the paper's ablations its usefulness is <i>task-dependent</i>: removing it hurts on some tasks and helps on others (the paper's text reports, for example, a 7.79% relative gain on rel-avito user-clicks without it), which the authors read as local information being sufficient for some targets while global context adds noise for those.</div>
+</section>
+
+<section id="explore">
+<h2><span class="num">21</span>Lab: time-aware sampling and attention, live</h2>
+<p>This lab runs the very same model and the very same fixed weights as the walk-through above. Change the seed customer or slide the prediction time T. Rows from the future disappear from the sample, the token set changes, and the attention matrix is recomputed. (At seed c₁, T = 40, K = 6 you reproduce Step 3 and the probability of Step 6 exactly.) "Resample" draws new random structural features, so you can see that h<sub>pe</sub> is a random symmetry-breaker that changes the numbers a little but not the data flow.</p>
+<div class="lab"><div class="lt"><span class="tag">LAB</span><b>RelGT explorer</b></div><div data-w="relgt"></div></div>
+</section>
+
+<section id="results">
+<h2><span class="num">22</span>Results, cost, and honest caveats</h2>
+<h3>The training setup in the paper</h3>
+<p>RelGT replaces the GNN inside the existing RDL pipeline and keeps the loaders and evaluators. Reported settings: 10 to 20 million parameters; learning rate 1e-4; local context K = 300 tokens; B = 4096 global centroid tokens; for tasks with fewer than 1M training nodes the number of layers L is tuned among {1, 4, 8} with dropout {0.3, 0.4, 0.5} and batch size 256; for larger tasks L = 4 and batch size 1024. The authors say they did <b>not</b> do exhaustive hyper-parameter tuning.</p>
+<h3>Cost</h3>
+<div class="box hand"><span class="t">By hand</span>With K = 300 local tokens, one attention layer scores 300 × 300 = <b>⟦300*300⟧</b> pairs per seed. The global module scores 4,096 pairs per seed. Both numbers are constant: they do not depend on how many rows the database has. A positional encoding computed over the whole graph would, by contrast, scale with graph size, which is the cost the paper's design avoids.</div>
+<h3>What the paper reports</h3>
+<ul>
+<li>On the 21 RelBench entity-classification and regression tasks, using a ±1% threshold: clear improvements over the standard GNN baseline on <b>10</b> tasks (more than 1% relative gain), comparable results on <b>9</b>, and lower performance on <b>2</b> (more than 1% relative loss).</li>
+<li>Largest gains: rel-trial <i>site-success</i> (18.43%), rel-avito <i>ad-ctr</i> (15.85%), rel-f1 <i>driver-top3</i> (10.56%). The biggest drop: rel-stack <i>user-badge</i> (−3.94%).</li>
+<li>Compared with a Heterogeneous Graph Transformer (HGT), RelGT is reported to do better "without added computational cost", even when HGT gets Laplacian positional encodings. HGT itself mostly underperforms the GNN baseline, and the cost of precomputing Laplacian encodings noticeably increases per-epoch runtime.</li>
+<li>According to the paper's text, removing the subgraph GNN positional encoding degraded results consistently across tasks (check its ablation table for exceptions); the other encodings and the global module had mixed, task-dependent effects. K = 300 was generally best but the optimum varies by task (the paper tried 100, 300, 500).</li>
+</ul>
+<div class="box pitfall"><span class="t">Read the results soberly</span>"Matches or outperforms GNN baselines by up to 18%" is a best-case figure over 21 tasks. On many tasks the improvement is within a percent or two, two tasks got worse, and the authors themselves note that several ablated components help on some tasks and hurt on others and that more tuning could shift results. Recommendation tasks were excluded. The comparison is against the specific RDL GNN baseline and a limited set of transformer baselines. And the numbers here are from the paper, which I have not re-run.</div>
+<h3>What is new, in one sentence each</h3>
+<ul>
+<li><b>Versus a GNN for relational data:</b> full attention among a sampled neighbourhood plus global centroids, instead of layer-by-layer message passing only.</li>
+<li><b>Versus HGT:</b> structure, type, hop distance and time are separate learned token pieces, and the structural piece needs no global precomputation.</li>
+<li><b>Versus GraphGPS-style graph transformers:</b> designed for heterogeneous, temporal, schema-constrained graphs and for scale, which those are not.</li>
+</ul>
+</section>

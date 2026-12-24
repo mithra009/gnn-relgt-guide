@@ -1,0 +1,39 @@
+<!--TOC:<div class="grp">Relational data</div><a href="#hetero">13 · Many node types</a><a href="#temporal">14 · Time and leakage</a><a href="#rdl">15 · A database is a graph</a>-->
+<section id="hetero">
+<h2><span class="num">13</span>Heterogeneous graphs: different node types, different weights</h2>
+<p>Real graphs mix kinds of nodes. A shop has customers, products and transactions. They have different columns (an age is not a price), different meanings, and edges between them mean different things. A single shared W would force "age" and "price" through the same weights. Heterogeneous GNNs give each <b>relation type</b> its own weights. R-GCN (Schlichtkrull et al., 2018) is the classic example. It uses one shared matrix for the node's own feature; the version below is a typed generalisation in which each node type also gets its own self weight, as heterogeneous extensions do:</p>
+⟦dm(r"\mathbf{h}'_v=\mathrm{ReLU}\Big(\mathbf{h}_v W_{\text{self}}^{\text{type}(v)}+\sum_{r}\ \operatorname{mean}_{u\in\mathcal{N}_r(v)}(\mathbf{h}_u)\,W_r\Big)")⟧
+<p>We now introduce the <b>mini shop database</b> that stays with us until the end of the page. It has three tables:</p>
+<div class="grid2"><div><b>customers</b>⟦db_tables()[0]⟧<b>products</b>⟦db_tables()[1]⟧</div><div><b>transactions</b> (each row points to one customer and one product with foreign keys)⟦db_tables()[2]⟧</div></div>
+<p>Each row becomes a node, and each foreign-key link becomes an edge. Customer feature = (age ÷ 10, premium flag), product feature = (price ÷ 100, electronics flag), transaction feature = (amount ÷ 100, 1). All three have 2 numbers so the arithmetic stays small.</p>
+<figure>⟦db_svg(None, "c1")⟧<figcaption>The mini database as a graph. Orange transaction nodes sit between customers (blue/violet) and products (green). Each transaction has exactly one customer edge and one product edge. The thick-outlined node is the customer we will predict for. Every edge is used in both directions, but with a different relation type for each direction.</figcaption></figure>
+<h3>One heterogeneous layer by hand</h3>
+<p>Update customer c₁ using its own features and the mean of its transactions' features, with separate weights: W<sub>self</sub> = ⟦im(bm(H.SELF_C))⟧ for "customer to itself" and W<sub>tx→cust</sub> = ⟦im(bm(H.REL_TC))⟧ for "transactions to their customer". Which transactions does c₁ have as of day 40? t₁, t₂ and t₄ (t₆ happens on day 55, in the future of this prediction; the next part explains why that matters).</p>
+⟦hetero_trace()[0]⟧
+</section>
+
+<section id="temporal">
+<h2><span class="num">14</span>Time: the leakage trap</h2>
+<p>Rows in a database are created over time. Suppose we want to predict, for customer c₁ <b>as of day 40</b>, whether they will spend more than 100 in the next 30 days. The correct answer comes from the transactions in days 41 to 70. Training an honest model means building its input only from rows that existed on day 40. If any row from after day 40 sneaks in, the model gets to read the answer: this is <b>temporal leakage</b>. Its scores look wonderful in testing and collapse in production.</p>
+<figure>⟦timeline_svg()⟧<figcaption>Customer c₁'s purchases on a timeline. At the seed time T = 40 only t₁ (day 5), t₂ (day 12) and t₄ (day 30) exist. Transaction t₆ (day 55, amount 120) is what the label is made from.</figcaption></figure>
+<p>The graph as the model must see it at T = 40, with the future greyed out:</p>
+<figure>⟦db_svg(40, "c1")⟧<figcaption>Same graph, restricted to rows with timestamp ≤ 40. Faded nodes and dashed edges are invisible to the model. Only t₆ (day 55) lies in the future; every other row (the latest of them is t₅ on day 33) already exists on day 40.</figcaption></figure>
+<div class="box hand"><span class="t">By hand: what leakage does to the layer of section 13</span>With only the legal transactions, the update of c₁ is <b>⟦vl(H.hetero_trace()[1])⟧</b>. If t₆ is also (wrongly) included in the mean, the update becomes <b>⟦vl(H.hetero_trace()[2])⟧</b>. The input has changed, and, much worse, the input now contains a transaction of amount 120 on day 55: exactly the evidence for the label "spent more than 100". A model fed such inputs during training will learn to look for it, and in production it will not be there.</div>
+<p>The remedy is <b>time-aware neighbour sampling</b>: when building the computation graph for a seed (entity, time), only follow edges to rows whose timestamp is at or before that time. The label table for each task is a list of triples (entity, seed time, label), and the same entity can appear many times with different seed times.</p>
+</section>
+
+<section id="rdl">
+<h2><span class="num">15</span>Relational deep learning: a database is a graph</h2>
+<p>Companies keep most of their data in <b>relational databases</b>: many tables linked by <b>primary keys</b> (a unique id per row) and <b>foreign keys</b> (a column that stores another table's primary key). Predictive models on such data have traditionally needed a human to write queries that flatten the tables into one wide row per entity, <i>feature engineering</i>, which is slow and discards structure. <b>Relational deep learning (RDL)</b>, introduced by Fey et al. (2024), skips that: it turns the database itself into a graph and trains a GNN end to end.</p>
+<div class="box paper"><span class="t">From the paper: the relational entity graph</span>The RelGT paper formalises a relational database as tables T = {T₁, …, Tₙ} connected by foreign-key links. A <b>relational entity graph</b> (REG) is a heterogeneous temporal graph G = (V, E, φ, ψ, τ): nodes V are the rows, edges E are primary-foreign-key relationships, φ maps each node to its type (its source table), ψ gives each edge a relation type, and τ gives every node a timestamp. It points out three properties that distinguish such graphs from usual ones: they are <b>schema-defined</b> (edges follow keys, not arbitrary connections), <b>temporal</b>, and <b>multi-type</b>.</div>
+<p>The pipeline, which our mini database already follows:</p>
+<ol>
+<li><b>Rows → nodes</b>, with the row's columns as features (numbers, categories, text and images each need their own encoder).</li>
+<li><b>Foreign keys → edges</b> (one forward and one reverse relation type per key).</li>
+<li><b>Timestamps</b> on nodes, used for time-aware sampling.</li>
+<li><b>A task table</b> of (entity, time, label), for example "will this customer buy something in the next 30 days?" or "what will this item's total sales be?".</li>
+<li>A <b>GNN</b> (the baseline uses heterogeneous GraphSAGE with temporal sampling) computes an embedding for each seed entity, and a small head predicts the label.</li>
+</ol>
+<div class="box paper"><span class="t">From the paper: the benchmark</span>The RelGT paper evaluates on <b>RelBench</b> (Robinson et al., 2024): 7 datasets from areas such as e-commerce, clinical records, social networks and sports, with 30 tasks in total covering entity classification, entity regression and recommendation, and training sets ranging from 1.3 thousand to 5.4 million records (47 million training records overall). RelGT is evaluated on the <b>21</b> entity-classification and entity-regression tasks; recommendation tasks are left out because they need target-node identification or pair-wise architectures.</div>
+<p>The strength of the GNN baseline is that it needs no hand-made features. Its weakness is the one of section 10: long-range and multi-hop patterns are hard to reach with few layers. That gap is what graph transformers aim at, and what the next two parts build up to.</p>
+</section>

@@ -1,0 +1,37 @@
+<section id="refs">
+<h2><span class="num">29</span>References, image credits, and how this page was checked</h2>
+<h3>Papers (all arXiv links were opened and the titles and authors confirmed)</h3>
+<ol class="refs">
+<li>V. P. Dwivedi, S. Jaladi, Y. Shen, F. López, C. I. Kanatsoulis, R. Puri, M. Fey, J. Leskovec. <b>Relational Graph Transformer</b>. arXiv:2505.10960 (ICLR 2026). <a href="https://arxiv.org/abs/2505.10960">arxiv.org/abs/2505.10960</a>. Licence CC BY 4.0. Code: <a href="https://github.com/snap-stanford/relgt">github.com/snap-stanford/relgt</a> (the link given in the paper).</li>
+<li>M. Fey, W. Hu, K. Huang, J. E. Lenssen, R. Ranjan, J. Robinson, R. Ying, J. You, J. Leskovec. <b>Relational Deep Learning: Graph Representation Learning on Relational Databases</b>. arXiv:2312.04615. <a href="https://arxiv.org/abs/2312.04615">link</a></li>
+<li>J. Robinson, R. Ranjan, W. Hu, K. Huang, J. Han, A. Dobles, M. Fey, J. E. Lenssen, Y. Yuan, Z. Zhang, X. He, J. Leskovec. <b>RelBench: A Benchmark for Deep Learning on Relational Databases</b>. arXiv:2407.20060. <a href="https://arxiv.org/abs/2407.20060">link</a></li>
+<li>T. N. Kipf, M. Welling. <b>Semi-Supervised Classification with Graph Convolutional Networks</b>. arXiv:1609.02907. <a href="https://arxiv.org/abs/1609.02907">link</a></li>
+<li>W. L. Hamilton, R. Ying, J. Leskovec. <b>Inductive Representation Learning on Large Graphs</b> (GraphSAGE). arXiv:1706.02216. <a href="https://arxiv.org/abs/1706.02216">link</a></li>
+<li>P. Veličković, G. Cucurull, A. Casanova, A. Romero, P. Liò, Y. Bengio. <b>Graph Attention Networks</b>. arXiv:1710.10903. <a href="https://arxiv.org/abs/1710.10903">link</a></li>
+<li>K. Xu, W. Hu, J. Leskovec, S. Jegelka. <b>How Powerful are Graph Neural Networks?</b> arXiv:1810.00826. <a href="https://arxiv.org/abs/1810.00826">link</a></li>
+<li>J. Gilmer, S. S. Schoenholz, P. F. Riley, O. Vinyals, G. E. Dahl. <b>Neural Message Passing for Quantum Chemistry</b>. arXiv:1704.01212. <a href="https://arxiv.org/abs/1704.01212">link</a></li>
+<li>M. Schlichtkrull, T. N. Kipf, P. Bloem, R. van den Berg, I. Titov, M. Welling. <b>Modeling Relational Data with Graph Convolutional Networks</b> (R-GCN). arXiv:1703.06103. <a href="https://arxiv.org/abs/1703.06103">link</a></li>
+<li>Z. Hu, Y. Dong, K. Wang, Y. Sun. <b>Heterogeneous Graph Transformer</b>. arXiv:2003.01332. <a href="https://arxiv.org/abs/2003.01332">link</a></li>
+<li>A. Vaswani et al. <b>Attention Is All You Need</b>. arXiv:1706.03762. <a href="https://arxiv.org/abs/1706.03762">link</a></li>
+<li>V. P. Dwivedi, X. Bresson. <b>A Generalization of Transformer Networks to Graphs</b>. arXiv:2012.09699. <a href="https://arxiv.org/abs/2012.09699">link</a></li>
+<li>L. Rampášek, M. Galkin, V. P. Dwivedi, A. T. Luu, G. Wolf, D. Beaini. <b>Recipe for a General, Powerful, Scalable Graph Transformer</b> (GraphGPS). arXiv:2205.12454. <a href="https://arxiv.org/abs/2205.12454">link</a></li>
+<li>U. Alon, E. Yahav. <b>On the Bottleneck of Graph Neural Networks and its Practical Implications</b>. arXiv:2006.05205. <a href="https://arxiv.org/abs/2006.05205">link</a></li>
+<li>R. Sato, M. Yamada, H. Kashima. <b>Random Features Strengthen Graph Neural Networks</b>. arXiv:2002.03155. <a href="https://arxiv.org/abs/2002.03155">link</a></li>
+<li>V. P. Dwivedi, C. K. Joshi, A. T. Luu, T. Laurent, Y. Bengio, X. Bresson. <b>Benchmarking Graph Neural Networks</b>. arXiv:2003.00982. <a href="https://arxiv.org/abs/2003.00982">link</a></li>
+</ol>
+<h3>Image credits</h3>
+<ul class="refs">
+<li>Seven bridges of Königsberg: Bogdan Giușcă, Wikimedia Commons, CC BY-SA 3.0.</li>
+<li>Social network graph: Wykis, Wikimedia Commons, public domain.</li>
+<li>Graph neural networks for materials science and chemistry: P. Reiser, M. Neubert, A. Eberhard, L. Torresi, C. Zhou et al., Wikimedia Commons, CC BY 4.0.</li>
+<li>All other diagrams on this page (the toy graph, the shop-database graph, the timeline, the RelGT overview and the token diagram) were drawn for this page. The RelGT diagrams are redrawn from the descriptions in the paper's Figures 1 to 3, not copied.</li>
+</ul>
+<h3>How the numbers on this page were checked</h3>
+<ul>
+<li>Every table, matrix and hand-computed value is produced by Python code (<code>tools/calc.py</code>) at build time, so the text cannot disagree with the code.</li>
+<li>Each computation was repeated in a second, independent way (plain Python loops instead of matrices for the layer examples; finite differences for the gradients; a separate pure-Python implementation of the whole RelGT forward pass) and the two results were asserted equal.</li>
+<li>The interactive widgets run JavaScript ports of the same computations. They were tested against the Python results on 9 different (seed, time, K) settings and agree to about 1e-15.</li>
+<li>Statements attributed to the RelGT paper come from the paper's own text. The paper's results tables could not be extracted reliably, so only numbers stated in its prose are quoted here, and none of its experiments were re-run.</li>
+<li>The RelGT walk-through is a simplified teaching version (see the box in section 19) and not the authors' implementation.</li>
+</ul>
+</section>

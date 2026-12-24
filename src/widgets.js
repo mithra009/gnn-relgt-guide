@@ -90,14 +90,35 @@ function initQuiz(root, Q) {
 }
 
 /* ---------- page chrome ---------- */
+/* ---------- chapters: hash router, header label, progress ---------- */
+const CHTITLES = {};
+function visited() { try { return JSON.parse(localStorage.getItem("gnn_visited") || "[]"); } catch (e) { return []; } }
+function markVisited(n) { if (!n) return; const v = visited(); if (!v.includes(n)) { v.push(n); try { localStorage.setItem("gnn_visited", JSON.stringify(v)); } catch (e) {} } paintVisited(); }
+function paintVisited() { const v = visited(); $$(".chrow").forEach(r => r.classList.toggle("done", v.includes(+r.dataset.ch))); }
+function activeView() { return $(".view:not([hidden])"); }
+function route() {
+  const h = location.hash || "#/home", m = h.match(/^#\/ch\/(\d+)$/); let chn = 0, target = null;
+  if (m && +m[1] >= 1 && +m[1] <= NCH) chn = +m[1];
+  else if (h !== "#/home" && h !== "#" && h.length > 1) { const id = decodeURIComponent(h.slice(1)); if (id in SECCH) { chn = SECCH[id]; target = id; } }
+  $$(".view").forEach(v => v.hidden = v.id !== (chn ? "ch" + chn : "home"));
+  if (target && target !== "top") { const el = document.getElementById(target); requestAnimationFrame(() => { document.documentElement.style.scrollBehavior = "auto"; el && el.scrollIntoView(); document.documentElement.style.scrollBehavior = ""; }); } else window.scrollTo(0, 0);
+  const t = $("#toc"); t && t.classList.remove("open"); spy();
+}
+function spy() {
+  const v = activeView(), bar = $("#prog"), cur = $("#cur"), t = document.documentElement; if (!v) return;
+  bar.style.width = (t.scrollHeight > t.clientHeight ? t.scrollTop / (t.scrollHeight - t.clientHeight) * 100 : 0) + "%";
+  const secs = $$("section", v); let c = 0; secs.forEach((s, i) => { if (s.getBoundingClientRect().top < 140) c = i; });
+  $$("#toc a").forEach(a => a.classList.remove("on")); const sid = secs[c] && secs[c].id; const la = sid && $("#toc a[href='#" + sid + "']"); la && la.classList.add("on");
+  if (v.id === "home") cur.textContent = ""; else { const ct = $(".chtitle", v), h2 = secs[c] && $("h2", secs[c]); cur.textContent = "Chapter " + v.dataset.ch + " \u00b7 " + (ct ? ct.textContent : "") + (h2 ? "  /  " + (($(".num", h2) || {}).textContent || "") + " \u00b7 " + h2.textContent.replace(($(".num", h2) || {}).textContent || "", "") : ""); }
+  if (v.id !== "home" && t.scrollTop + t.clientHeight >= t.scrollHeight - 320) markVisited(+v.dataset.ch);
+}
 function initChrome() {
-  const bar = $("#prog"), links = $$("#toc a[href^='#']"), secs = links.map(a => $(a.getAttribute("href"))).filter(Boolean), cur = $("#cur"), toc = $("#toc");
-  const onScroll = () => { const t = document.documentElement; bar.style.width = (t.scrollTop / (t.scrollHeight - t.clientHeight) * 100) + "%"; let c = 0; secs.forEach((s, i) => { if (s.getBoundingClientRect().top < 140) c = i; }); links.forEach((a, i) => a.classList.toggle("on", i === c)); const h2 = secs[c] && $("h2", secs[c]); cur.textContent = h2 ? h2.textContent.replace(/^(\d+)/, "$1 \u00b7 ") : ""; };
-  addEventListener("scroll", onScroll, { passive: true }); onScroll();
-  const open = v => toc.classList.toggle("open", v); $("#menu").onclick = () => open(!toc.classList.contains("open")); links.forEach(a => a.addEventListener("click", () => open(false)));
-  addEventListener("keydown", e => { if (e.target.matches("input,select,textarea")) return; if (e.key === "Escape") open(false); else if (e.key === "c" || e.key === "C") open(!toc.classList.contains("open")); });
+  const toc = $("#toc"); addEventListener("scroll", spy, { passive: true }); addEventListener("hashchange", route);
+  const open = x => toc.classList.toggle("open", x); $("#menu").onclick = () => open(!toc.classList.contains("open")); $$("#toc a").forEach(a => a.addEventListener("click", () => open(false)));
+  addEventListener("keydown", e => { if (e.target.matches("input,select,textarea") || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === "Escape") open(false); else if (e.key === "c" || e.key === "C") open(!toc.classList.contains("open")); else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const v = activeView(), n = +(v && v.dataset.ch || 0); if (!toc.classList.contains("open") && e.shiftKey) { const to = e.key === "ArrowRight" ? Math.min(NCH, n + 1) : Math.max(0, n - 1); location.hash = to ? "#/ch/" + to : "#/home"; } } });
   const tb = $("#themebtn"), sync = () => tb.textContent = document.documentElement.dataset.theme === "dark" ? "Light" : "Dark"; sync();
   tb.onclick = () => { const d = document.documentElement, n = d.dataset.theme === "dark" ? "light" : "dark"; d.dataset.theme = n; try { localStorage.setItem("gnn_theme", n); } catch (e) {} sync(); setTimeout(() => { $$("[data-w]").forEach(x => { x.innerHTML = ""; initWidget(x); }); }, 0); };
+  paintVisited(); route();
 }
 function initWidget(w) { ({ mp: initMP, wl: initWL, smooth: initSmooth, relgt: initRelGT })[w.dataset.w] && ({ mp: initMP, wl: initWL, smooth: initSmooth, relgt: initRelGT })[w.dataset.w](w); }
 function boot() {

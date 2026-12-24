@@ -1,0 +1,24 @@
+<details class="eqx" open><summary>Read this equation: one layer as a matrix product, H′ = ReLU(Â X W₁)</summary>
+<p><b>Say it aloud.</b> "Add up each node's features together with its neighbours' features, multiply by a weight matrix, then set every negative number to zero, all in one matrix step."</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\(H'\)</td><td>The output of the layer, read "H prime". One row per node, one column per output feature.</td><td>5 × 2 matrix. Row C = [5, 0]</td></tr>
+<tr><td>\(\mathrm{ReLU}(z)\)</td><td>The rectified linear unit. It returns \(\max(0, z)\) for each entry, so positive numbers pass through and negative numbers become 0.</td><td>ReLU applied to row C of the pre-activation, [5, −1.2], gives [5, 0]</td></tr>
+<tr><td>\(\hat{A}\)</td><td>The adjacency matrix with self-loops, A + I. Row v is a 0/1 "pick-list" that says which nodes to add up for node v: v itself and its neighbours.</td><td>5 × 5. Row C = [1, 1, 1, 1, 0]</td></tr>
+<tr><td>\(X\)</td><td>The feature matrix, one row per node.</td><td>5 × 2. Row C = [1, 1]</td></tr>
+<tr><td>\(\hat{A}X\)</td><td>The matrix product. Row v of the result is the sum of the feature rows of v and its neighbours.</td><td>5 × 2. Row C = [4, 2]</td></tr>
+<tr><td>\(W_1\)</td><td>A learnable weight matrix, 2 × 2. It mixes the two input features into two output features. It is learned during training, and here it is fixed.</td><td>[[1, −0.8], [0.5, 1]]</td></tr>
+<tr><td>\(\hat{A}XW_1\)</td><td>The pre-activation: the sums from \(\hat{A}X\) multiplied by \(W_1\), before ReLU.</td><td>5 × 2. Row C = [5, −1.2]</td></tr>
+<tr><td>\(\Rightarrow\)</td><td>Means "so" or "which gives". It links the formula to the numbers.</td><td>\(\hat{A}X\) equals the table above, so H′ equals the next table</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p>
+<ol>
+<li><b>Shapes first.</b> \(\hat{A}\) is 5 × 5, X is 5 × 2, and \(W_1\) is 2 × 2. Inside the brackets, 5 × 5 times 5 × 2 gives 5 × 2. Then 5 × 2 times 2 × 2 gives 5 × 2 again.</li>
+<li><b>Row C of \(\hat{A}\) is the pick-list.</b> It is [1, 1, 1, 1, 0]: C picks itself (position 3), A (position 1), B (position 2) and D (position 4). E is not picked.</li>
+<li><b>Sum the picked feature rows.</b> Row C of \(\hat{A}X\) = 1·[1, 0] + 1·[0, 1] + 1·[1, 1] + 1·[2, 0] = [4, 2]. This is the same as the loop: \(x_C + x_A + x_B + x_D\).</li>
+<li><b>Multiply by \(W_1\).</b> [4, 2] times [[1, −0.8], [0.5, 1]] gives [4·1 + 2·0.5, 4·(−0.8) + 2·1] = [5, −1.2].</li>
+<li><b>Apply ReLU.</b> ReLU([5, −1.2]) = [5, 0]. The second feature was negative, so it is switched off for C.</li>
+<li><b>Do all rows at once.</b> The full result is H′ = [[3, 0.4], [3, 0.4], [5, 0], [4.5, 0.6], [3, 0.4]], one row per node, and row C matches step 4.</li>
+</ol>
+<p><b>Why it looks like this.</b> Writing the layer as a matrix product lets a computer update every node in one operation, which is much faster than a loop over nodes. The product \(\hat{A}X\) includes the self-loop, so each node keeps its own features in the sum. The weight \(W_1\) sits on the right because features are row vectors: each row of X is multiplied on the right by \(W_1\), which is the usual convention in this guide. ReLU is there so that the layer is not purely linear. Without it, stacking two of these layers would collapse into one larger linear map.</p>
+<p><b>Common confusion.</b> \(\hat{A}X\) is not "A times X". It is \(\hat{A}\) times X, and \(\hat{A}\) contains the self-loops. Using A instead would drop each node's own feature from its sum. Also, ReLU does not act on the weights. It acts on the numbers after multiplication, and it only turns negative values into 0.</p>
+</details>

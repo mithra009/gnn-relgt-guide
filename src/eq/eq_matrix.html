@@ -1,0 +1,26 @@
+<details class="eqx" open><summary>Read this equation: the matrices X, A, D, Â and d̃</summary>
+<p class="small">D, Â and d̃ are introduced in the next two subsections; this panel previews them so you can read all the matrices together.</p>
+<p><b>Say it aloud.</b> "X is the table of node features, one row per node. A is the table of connections, with a 1 wherever two nodes are joined by an edge, and 0 everywhere else."</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\(X\)</td><td>The feature matrix. It has one row per node and one column per feature. Read it like a spreadsheet: a row is one node, a column is one feature.</td><td>5 × 2 matrix. Rows are A, B, C, D, E. X = [[1, 0], [0, 1], [1, 1], [2, 0], [0, 2]]</td></tr>
+<tr><td>\(X[C]\)</td><td>Row C of X, the feature vector of node C. The square brackets pick out one row.</td><td>[1, 1] (a 1 × 2 row)</td></tr>
+<tr><td>\(A\)</td><td>The adjacency matrix. It is square, with one row and one column per node. The row and column order is A, B, C, D, E.</td><td>5 × 5 matrix. Row A = [0, 1, 1, 0, 0], row C = [1, 1, 0, 1, 0]</td></tr>
+<tr><td>\(A_{ij}\)</td><td>One entry of A: the number in row i and column j. It is 1 if nodes i and j share an edge, and 0 if not.</td><td>\(A_{CD}=1\) because C and D are joined. \(A_{AD}=0\) because A and D are not joined.</td></tr>
+<tr><td>\(D\)</td><td>The degree matrix. It is diagonal, which means it has numbers only on the line from top left to bottom right (row index equal to column index). The number on that line for node i is its degree, the count of its neighbours.</td><td>5 × 5 matrix, diagonal = (2, 2, 3, 2, 1). Node C has degree 3, because it touches A, B and D.</td></tr>
+<tr><td>\(I\)</td><td>The identity matrix. It has 1 on the diagonal and 0 everywhere else. Multiplying by I changes nothing.</td><td>5 × 5 matrix with 1s on the diagonal</td></tr>
+<tr><td>\(\hat{A}\)</td><td>A plus I. Each node gets a self-loop, an edge to itself.</td><td>5 × 5 matrix. Row C = [1, 1, 1, 1, 0]: C counts itself, A, B and D</td></tr>
+<tr><td>\(\tilde{d}\)</td><td>The self-loop degree of each node: the row sums of \(\hat{A}\), which is its degree plus 1.</td><td>(3, 3, 4, 3, 2). For node C, 4 = 3 + 1</td></tr>
+<tr><td>\(=\)</td><td>Means the two sides are the same object. Here it links a name to its matrix.</td><td>\(X\) equals the 5 × 2 table above</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p>
+<ol>
+<li><b>Start with the edge list.</b> The graph has five edges: A-B, A-C, B-C, C-D, D-E.</li>
+<li><b>Fill A.</b> Each edge puts a 1 in two places, because the graph is undirected (each edge goes both ways, with no arrow). The edge A-B sets A[A][B] = 1 and A[B][A] = 1. Doing this for all five edges gives the 5 × 5 matrix above.</li>
+<li><b>Add the row sums to get the degrees.</b> Row C of A has three 1s, so the degree of C is 3. The degrees are (2, 2, 3, 2, 1). Put them on the diagonal to make D.</li>
+<li><b>Add I to get \(\hat{A}\).</b> Adding I puts one more 1 on each diagonal spot. Row C becomes [1, 1, 1, 1, 0].</li>
+<li><b>Add the row sums of \(\hat{A}\) to get \(\tilde{d}\).</b> Row C sums to 4, so \(\tilde{d}_C = 4\). The full list is (3, 3, 4, 3, 2).</li>
+<li><b>Read one node's features.</b> X[C] is row 3 of X: [1, 1]. Each row of X belongs to one node, so the row order matters.</li>
+</ol>
+<p><b>Why it looks like this.</b> X has one row per node because a GNN computes a new vector for each node, and rows keep each node's data together. A is square because both its rows and its columns are nodes. It is symmetric because the graph is undirected: if B is joined to C, then C is joined to B. The degree matrix D is diagonal because the degree is a single number per node, so all the other entries are zero. We add I to make \(\hat{A}\) because otherwise a node would sum only its neighbours and throw away its own features. The self-loop makes every node keep its own feature in the sum.</p>
+<p><b>Common confusion.</b> A[i][j] is not a feature. It only says whether two nodes are joined (0 or 1). The features live in X. Also, "diagonal" does not mean "the middle of the table". It means the entries where the row and column are the same node, such as A[C][C]. In A those entries are 0, because no node is joined to itself, but in \(\hat{A}\) they become 1.</p>
+</details>

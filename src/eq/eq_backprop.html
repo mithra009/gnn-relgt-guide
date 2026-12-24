@@ -1,0 +1,21 @@
+<details class="eqx" open><summary>Read this equation: how the blame flows back to W2 and H</summary>
+<p><b>Say it aloud.</b> To learn the classifier weights, multiply the transposed hidden features by the score gradients; to pass the blame back to the hidden features, multiply the score gradients by the transposed classifier weights.</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\( \frac{\partial \mathcal{L}}{\partial W_2} \)</td><td>How the loss changes when each entry of the classifier W2 changes. Same shape as W2.</td><td>2 × 2: [[0.350511, -0.350511], [0.110559, -0.110559]].</td></tr>
+<tr><td>\( = \)</td><td>"is equal to".</td><td>-</td></tr>
+<tr><td>\( H^{\top} \)</td><td>H transposed: rows become columns and columns become rows. H is the hidden feature matrix, one row per node, one column per feature. Z = H W2.</td><td>H is 5 × 2, so H-transposed is 2 × 5. Row A of H is [0.933013, 0.124402].</td></tr>
+<tr><td>\( \frac{\partial \mathcal{L}}{\partial Z} \)</td><td>The score gradient from eq_grad. Its rows for unlabelled nodes are zero.</td><td>5 × 2. Row A = [-0.150144, 0.150144]. Row E = [0.372653, -0.372653].</td></tr>
+<tr><td>\( \frac{\partial \mathcal{L}}{\partial H} \)</td><td>How the loss changes when each hidden feature changes. Same shape as H. This is the blame passed to the layer before.</td><td>5 × 2: [[-0.150144, 0.105100], [0, 0], [0, 0], [0, 0], [0.372653, -0.260857]].</td></tr>
+<tr><td>\( W_2^{\top} \)</td><td>W2 transposed. W2 = [[0.5, -0.5], [-0.3, 0.4]], so W2-transposed = [[0.5, -0.3], [-0.5, 0.4]].</td><td>2 × 2.</td></tr>
+<tr><td>\( \cdot \)</td><td>Matrix product (row times column, summed). Written as a dot or by placing matrices side by side.</td><td>-</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p><ol>
+<li>Check the shapes first. H is 5 × 2 and dL/dZ is 5 × 2. H-transposed is 2 × 5, so H-transposed times dL/dZ is (2 × 5)(5 × 2) = 2 × 2, the same shape as W2. The inner 5 is the node count: the sum runs over all five nodes.</li>
+<li>Entry [0, 0] of dL/dW2 is a sum over the five nodes of H[node, 0] times dZ[node, 0]. Only A and E have nonzero dZ, so only two terms survive: 0.933013 × (-0.150144) = -0.140086, and 1.316497 × 0.372653 = 0.490597. Their sum is -0.140086 + 0.490597 = 0.350511.</li>
+<li>Now dL/dH = dL/dZ times W2-transposed, a (5 × 2)(2 × 2) product, so the result is 5 × 2. Entry [E, 1] sums over the two classes: 0.372653 × (-0.3) + (-0.372653) × 0.4 = -0.111796 + (-0.149061) = -0.260857.</li>
+<li>Rows with zero dL/dZ give zero dL/dH. Nodes B, C and D receive no blame at this layer.</li>
+<li>This is the chain rule: the blame at the output is passed back through each matrix product, one step at a time (the chain rule says that the slope of a chain of operations is the product of the slopes of its links). The loss depends on Z, Z depends on W2 and on H, so we first know the blame at Z (eq_grad), then turn it into blame for W2 and for H, one matrix at a time.</li>
+</ol>
+<p><b>Why it looks like this.</b> The transposes come from the index pattern. Entry (i, k) of dL/dW2 is the sum over nodes n of H[n, i] times dZ[n, k], which is H-transposed times dL/dZ. In general the shapes force it. In this toy example every matrix is 2 x 2 (or 5 x 2), so a wrong transpose would not even raise a shape error; check which index is summed. The sum over nodes appears because W2 is one shared matrix that every node uses, so each node's contribution is added to the total. Passing dL/dH backwards is what lets the first layer (W1) learn in the next equation.</p>
+<p><b>Common confusion.</b> A zero row in dL/dH does not mean node C is unimportant. It means the loss does not read C's scores directly. C's features still matter through PX in the next equation, which is where the graph enters learning. Also, the transpose is not an arbitrary flip; if the shapes do not match after transposing, the formula is wrong.</p>
+</details>

@@ -1,0 +1,21 @@
+<details class="eqx" open><summary>Read this equation: the gradient descent update</summary>
+<p><b>Say it aloud.</b> Each weight becomes its old value minus a small step, where the step is the learning rate times how steeply the loss rises in that direction.</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\( W_1 \leftarrow \)</td><td>The arrow means "becomes" (assignment). The right side is computed first, then stored in W1. It is not a claim that both sides are already equal.</td><td>W1 is 2 × 2. Before the update, W1 = [[1, -0.8], [0.5, 1]].</td></tr>
+<tr><td>\( W_1 \)</td><td>The first-layer weights, the ones that turn PX into the pre-activations.</td><td>Entry [0, 0] is 1.000000 before the update and 0.894560 after.</td></tr>
+<tr><td>\( \eta \)</td><td>Eta, the learning rate: how large a step to take. Small steps are safe but slow; large steps can overshoot.</td><td>eta = 0.5.</td></tr>
+<tr><td>\( - \)</td><td>Minus sign. The gradient points uphill (the direction in which the loss rises fastest), so we step in the opposite direction, downhill.</td><td>The step is subtracted.</td></tr>
+<tr><td>\( \frac{\partial \mathcal{L}}{\partial W_1} \)</td><td>The gradient of the loss with respect to W1, from eq_w1grad.</td><td>Entry [0, 0] = 0.210880.</td></tr>
+<tr><td>\( W_2 \)</td><td>The classifier weights that turn H into the logits Z.</td><td>Entry [0, 0] is 0.500000 before and 0.324745 after.</td></tr>
+<tr><td>\( \frac{\partial \mathcal{L}}{\partial W_2} \)</td><td>The gradient of the loss with respect to W2, from eq_backprop.</td><td>Entry [0, 0] = 0.350511.</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p><ol>
+<li>Take the W1 entry [0, 0]. Its old value is 1.000000, and its gradient is 0.210880.</li>
+<li>Multiply the gradient by the learning rate: 0.5 × 0.210880 = 0.105440. This is the size of the step.</li>
+<li>Subtract the step: 1.000000 - 0.105440 = 0.894560. The new W1 has entry [0, 0] = 0.894560, which matches the updated W<sub>1</sub> shown above.</li>
+<li>Do the same for W2 entry [0, 0]: old value 0.5, gradient 0.350511, step 0.5 × 0.350511 = 0.175255. New value 0.5 - 0.175255 = 0.324745.</li>
+<li>Run the forward pass again with the new weights. The loss falls from 0.862390 to 0.699988, a drop of 0.162402. One step improved the model.</li>
+</ol>
+<p><b>Why it looks like this.</b> The gradient says which way the loss rises, so the minus sign moves every weight the other way. The learning rate sets how far to move. We checked other values on this same step: eta = 0.01 gives loss 0.857890, a tiny improvement; eta = 0.5 gives 0.699988; eta = 4 gives 0.908615, which is higher than the starting 0.862390, so the step jumped past the lowest point and landed higher than where it started; eta = 6 gives 1.457098. On this one step the loss depends on eta like this: 0.01 gives 0.857890, 0.5 gives 0.699988, 1 gives 0.644664, 2 gives 0.693891, 4 gives 0.908615 and 6 gives 1.457098. Above about eta = 3.75 the loss ends up higher than its starting value of 0.862390. So eta = 0.5 is not the best value here, and a step that is too large makes the loss go up.</p>
+<p><b>Common confusion.</b> The arrow is not an equation that must hold; it says "store the new value". Also, the gradient is not the step: the step is eta times the gradient, so changing eta changes the step even when the gradient is the same.</p>
+</details>

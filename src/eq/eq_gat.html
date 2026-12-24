@@ -1,0 +1,29 @@
+<details class="eqx" open><summary>Read this equation: GAT attention</summary>
+<p><b>Say it aloud.</b> "For each neighbour, and for the node itself, compute a score from the two feature vectors, turn all the scores into weights that add up to 1, and then take the weighted sum of the neighbours' features."</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\(\mathbf{h}'_v\)</td><td>The new feature vector of node v after this layer.</td><td>For node C: \([1.0966,\ 0.1266]\)</td></tr>
+<tr><td>\(\mathbf{z}_u\)</td><td>The transformed feature of node u: \(\mathbf{z}_u = \mathbf{x}_u W_1\). It is computed once per node.</td><td>\(\mathbf{z}_A=[1,-0.8]\), \(\mathbf{z}_B=[0.5,1]\), \(\mathbf{z}_C=[1.5,0.2]\), \(\mathbf{z}_D=[2,-1.6]\)</td></tr>
+<tr><td>\(\mathbf{z}_v\)</td><td>The transformed feature of the centre node v, the node being updated.</td><td>\(\mathbf{z}_C=[1.5,\ 0.2]\)</td></tr>
+<tr><td>\(e_{vu}\)</td><td>The raw score for the pair (v, u): how much v wants to listen to u.</td><td>\(e_{CA}=0.38\), \(e_{CB}=1.31\), \(e_{CC}=1.13\), \(e_{CD}=0.20\)</td></tr>
+<tr><td>\(\mathbf{a}\)</td><td>A learned vector with \(2d\) entries (here \(d=2\), so 4 entries). It is shared by all nodes.</td><td>\([0.4,\ -0.2,\ 0.3,\ 0.6]\)</td></tr>
+<tr><td>\(\mathbf{a}^{\top}\)</td><td>The transpose of \(\mathbf{a}\): the same numbers written as a row, so that a row times a column gives one number.</td><td>A row of 4 numbers</td></tr>
+<tr><td>\([\mathbf{z}_v\,\|\,\mathbf{z}_u]\)</td><td>\(\|\) means concatenation: the two vectors laid end to end to make one longer vector (not added).</td><td>\([1.5,\ 0.2,\ 1,\ -0.8]\) for the pair (C, A)</td></tr>
+<tr><td>\(\mathrm{LeakyReLU}(t)\)</td><td>Keeps positive \(t\) as it is and multiplies negative \(t\) by a small slope 0.2.</td><td>All four scores are positive, so nothing changes here</td></tr>
+<tr><td>\(\alpha_{vu}\)</td><td>The attention weight: the share of the total attention that v gives to u. All weights for one v add up to 1.</td><td>\(\alpha_{CA}=0.1542\), \(\alpha_{CB}=0.3907\), \(\alpha_{CC}=0.3264\), \(\alpha_{CD}=0.1288\)</td></tr>
+<tr><td>\(\exp\)</td><td>The exponential function \(e^{t}\). It makes every number positive and makes larger scores grow faster.</td><td>\(\exp(0.38)=1.4623\), etc.</td></tr>
+<tr><td>\(\sum_k\)</td><td>Sum over the candidates \(k\) in \(\mathcal{N}(v)\cup\{v\}\), the neighbours of v plus v itself.</td><td>Sum over A, B, C, D: \(9.4855\)</td></tr>
+<tr><td>\(k\), \(u\), \(v\)</td><td>Node labels. \(v\) is the node being updated, \(u\) is one candidate, \(k\) runs over all candidates.</td><td>\(v=C\); \(u\) runs over A, B, C, D</td></tr>
+<tr><td>\(\sum_u\)</td><td>Sum over the candidates \(u\) of the weighted vectors \(\alpha_{vu}\mathbf{z}_u\).</td><td>\(\sum_u \alpha_{Cu}\mathbf{z}_u = [1.0966,\ 0.1266]\)</td></tr>
+<tr><td>\(\mathrm{ReLU}\)</td><td>Replaces negative entries by 0.</td><td>Both entries are positive, so nothing changes</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p><ol>
+<li><b>Transform.</b> \(\mathbf{z}_u = \mathbf{x}_u W_1\) for every node. For C: \([1,1]W_1 = [1\cdot 1+1\cdot 0.5,\ 1\cdot(-0.8)+1\cdot 1] = [1.5,\ 0.2]\).</li>
+<li><b>Score each candidate.</b> Full computation for the pair (C, A): concatenate to get \([1.5,\ 0.2,\ 1,\ -0.8]\). Then take the dot product with \(\mathbf{a}=[0.4,-0.2,0.3,0.6]\): \(0.4\cdot 1.5 + (-0.2)\cdot 0.2 + 0.3\cdot 1 + 0.6\cdot(-0.8) = 0.6 - 0.04 + 0.3 - 0.48 = 0.38\). The score is positive, so LeakyReLU leaves it at 0.38. The other three scores are \(e_{CB}=1.31\), \(e_{CC}=1.13\), \(e_{CD}=0.20\).</li>
+<li><b>Exponentiate.</b> \(\exp\) of the four scores is \([1.4623,\ 3.7062,\ 3.0957,\ 1.2214]\). Their sum is \(9.4855\).</li>
+<li><b>Divide by the sum. This is the softmax step: exponentiate each score, then divide by the total.</b> \(\alpha_{CA}=1.4623/9.4855=0.1542\), \(\alpha_{CB}=0.3907\), \(\alpha_{CC}=0.3264\), \(\alpha_{CD}=0.1288\). Together they add to 1.</li>
+<li><b>Weighted sum.</b> \(0.1542\,[1,-0.8] + 0.3907\,[0.5,1] + 0.3264\,[1.5,0.2] + 0.1288\,[2,-1.6] = [1.0966,\ 0.1266]\).</li>
+<li><b>ReLU.</b> Both entries are positive, so \(\mathbf{h}'_C = [1.0966,\ 0.1266]\).</li>
+</ol>
+<p><b>Why it looks like this.</b> Concatenation puts both nodes into one vector, so the score can depend on the pair. The dot product with \(\mathbf{a}\) turns those 4 numbers into one number, the score. LeakyReLU keeps a small signal for negative scores, so a neighbour is not switched off completely. Softmax (the exponential followed by division by the sum) turns arbitrary scores into positive weights that add to 1. Because the weights add to 1, the result stays on the same scale as the input features, whatever the number of neighbours. The weighted sum then combines the neighbours' features in those proportions.</p>
+<p><b>Common confusion.</b> The score belongs to a pair: \(e_{CB}\) depends on C as well as on B. The same neighbour gets a different weight when another node is the centre. Also, \(\mathbf{a}\) is one shared vector, learned once and used for every pair in the graph. In our example all four scores are positive, so the 0.2 slope of LeakyReLU never fires here; it matters only for negative scores.</p>
+</details>

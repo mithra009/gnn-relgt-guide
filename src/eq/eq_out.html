@@ -1,0 +1,30 @@
+<details class="eqx" open><summary>Read this equation: combine both views and predict (equation 9, plus the head and loss)</summary>
+<p><b>Say it aloud.</b> "I glue the local summary and the global summary into one longer vector, pass it through a small layer, then a last step turns it into a probability and measures how wrong that probability is."</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our worked example</th></tr></thead><tbody>
+<tr><td>\(\mathbf{h}_{\text{out} }(v_i)\)</td><td>The output representation of the seed: the combined vector that the prediction head reads.</td><td>d = 2; \(\mathbf{h}_{\text{out} }(c_1) = [0.8535, 0.0]\)</td></tr>
+<tr><td>\(\mathbf{h}_{\text{local} }\)</td><td>The local summary from equation 7.</td><td>\([0.2621, 0.4864]\)</td></tr>
+<tr><td>\(\mathbf{h}_{\text{global} }\)</td><td>The global summary from equation 8.</td><td>\([0.0104, -0.1904]\)</td></tr>
+<tr><td>\(\|\)</td><td>Concatenation: end-to-end joining of two vectors, here 2 numbers plus 2 numbers.</td><td>\([\mathbf{h}_{\text{local} } \| \mathbf{h}_{\text{global} }] = [0.2621, 0.4864, 0.0104, -0.1904]\), 4 numbers</td></tr>
+<tr><td>\(\mathrm{FFN}(\cdot)\)</td><td>A feed-forward network: a learned linear map followed by a nonlinearity. The paper gives no size or activation; the page uses one layer with ReLU.</td><td>Page: \(\mathrm{ReLU}(\text{input} \, W_{\text{out} } + b_{\text{out} })\)</td></tr>
+<tr><td>\(W_{\text{out} }\)</td><td>The learned weights of the page's FFN: 4 rows (the concatenated input) by 2 columns.</td><td>\(\begin{bmatrix} 0.5 &amp; -0.4 \\ 0.5 &amp; -0.6 \\ 0.3 &amp; 0.4 \\ -0.4 &amp; -0.1 \end{bmatrix}\)</td></tr>
+<tr><td>\(b_{\text{out} }\)</td><td>The learned bias added to each output number.</td><td>\([0.4, -0.6]\)</td></tr>
+<tr><td>\(\mathrm{ReLU}(z)\)</td><td>Keep a positive number as it is; set a negative number to 0.</td><td>The values before the ReLU (the pre-activation, meaning the linear output before the nonlinearity) are \([0.8535, -0.9735]\); ReLU turns them into \([0.8535, 0.0]\)</td></tr>
+<tr><td>\(w_h, b_h\)</td><td>The prediction head: a learned weight vector and a learned bias, giving one number (the logit).</td><td>\(w_h = [0.2, 0.4]\), \(b_h = 0.1\)</td></tr>
+<tr><td>\(z\)</td><td>The logit: the raw score for the label, before turning it into a probability. \(z = \mathbf{h}_{\text{out} } \cdot w_h + b_h\).</td><td>\(z = 0.8535 \times 0.2 + 0.0 \times 0.4 + 0.1 = 0.2707\)</td></tr>
+<tr><td>\(\sigma(z)\)</td><td>The sigmoid, \(\sigma(z) = 1/(1 + e^{-z})\). It maps any number to a value between 0 and 1.</td><td>\(\sigma(0.2707) = 0.5673\)</td></tr>
+<tr><td>\(p\)</td><td>The predicted probability that the label is 1: here, that c<sub>1</sub> spends more than 100 in the next 30 days.</td><td>\(p = 0.5673\)</td></tr>
+<tr><td>\(y\)</td><td>The true label, 0 or 1.</td><td>\(y = 1\), because transaction t<sub>6</sub> (amount 120, day 55) falls inside the 30-day window after day 40</td></tr>
+<tr><td>\(\mathcal{L}\)</td><td>The binary cross-entropy loss: \(-[y \ln p + (1 - y) \ln(1 - p)]\). It is small when p is near the true label and large when it is far from it.</td><td>With y = 1 only the first term remains: \(-\ln(0.5673) = 0.5669\)</td></tr>
+<tr><td>\(\ln\)</td><td>The natural logarithm.</td><td>\(\ln(0.5673)\) is negative, so the minus sign makes the loss positive</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p><ol>
+<li><b>Glue the two views.</b> \([\mathbf{h}_{\text{local} } \| \mathbf{h}_{\text{global} }] = [0.2621, 0.4864, 0.0104, -0.1904]\). The first two numbers come from the neighbourhood, the last two from the centroids.</li>
+<li><b>Apply the FFN.</b> The four numbers times \(W_{\text{out} }\), plus \(b_{\text{out} }\), give the pre-activation \([0.8535, -0.9735]\). For the first number: \(0.2621 \times 0.5 + 0.4864 \times 0.5 + 0.0104 \times 0.3 + (-0.1904) \times (-0.4) + 0.4 = 0.8535\).</li>
+<li><b>Apply ReLU.</b> The second number is negative, so it becomes 0. Result: \(\mathbf{h}_{\text{out} } = [0.8535, 0.0]\).</li>
+<li><b>Prediction head.</b> \(z = 0.8535 \times 0.2 + 0.0 \times 0.4 + 0.1 = 0.2707\). The sigmoid gives \(p = 1/(1 + e^{-0.2707}) = 0.5673\).</li>
+<li><b>Loss.</b> The true label is \(y = 1\), so the loss is \(-\ln(0.5673) = 0.5669\). The model is untrained, so the probability is only a little above one half.</li>
+</ol>
+<p><b>Paper versus page.</b> The paper's equation 9 is \(\mathbf{h}_{\text{output} } = \mathrm{FFN}([\mathbf{h}_{\text{local} } \| \mathbf{h}_{\text{global} }])\), and it says the FFN is "a feed forward network" with "standard instantiations with normalization and residual connections." The paper then says "the combined representation of the seed node is passed through a task-specific prediction head" and "trained end-to-end using suitable task specific loss functions." The paper does not name a sigmoid or a binary cross-entropy. These are the page's illustrative choices for a yes-or-no label. The FFN size, the ReLU, the one-neuron head and the bias values are all the page's choices, with fixed untrained numbers. The paper's classification results are reported as AUC (Table 1), a separate measure from the training loss.</p>
+<p><b>Why it looks like this.</b> The paper's Figure 3 caption says "the final node representations combine both local structural details and global database context, enabling effective prediction across downstream tasks." Plain intuition, not from the paper: concatenation lets the head use either view, or both, without forcing them into the same space first. Binary cross-entropy is the standard loss for a yes-or-no target, because for \(y = 1\) it rewards a high \(p\) and punishes a low one.</p>
+<p><b>Common confusion.</b> The loss is not the prediction. The prediction is \(p = 0.5673\); the loss \(0.5669\) is the penalty for the true label, and it is just \(-\ln p\) only because \(y = 1\). If the true label were 0, the loss would use \(-\ln(1 - p)\) instead. Also, the sigmoid is applied after the head, not inside the FFN.</p>
+</details>

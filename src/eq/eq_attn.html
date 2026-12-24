@@ -1,0 +1,26 @@
+<details class="eqx" open><summary>Read this equation: scaled dot-product attention</summary>
+<p><b>Say it aloud.</b> "Each token compares its query with every token's key, turns those comparison scores into weights that add to 1, and then takes the weighted average of the values."</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\(\mathrm{Attention}(Q,K,V)\)</td><td>The output: one row per token. Row i is the new representation of token i.</td><td>3 × 2 matrix, row 1 = \([0.8022,\ 1.1978]\)</td></tr>
+<tr><td>\(Q\)</td><td>The query matrix. Row i is token i's query: "what am I looking for?". Made as \(Q = XW_Q\), where X is the 3-token feature matrix and \(W_Q\), \(W_K\), \(W_V\) are learned 2 × 2 matrices (given just above).</td><td>3 × 2: rows \([1,0]\), \([1,1]\), \([2,1]\)</td></tr>
+<tr><td>\(K\)</td><td>The key matrix. Row j is token j's key: "what do I offer?". Made as \(K = XW_K\).</td><td>3 × 2: rows \([1,1]\), \([0,1]\), \([1,2]\)</td></tr>
+<tr><td>\(V\)</td><td>The value matrix. Row j is what token j hands over when chosen. Made as \(V = XW_V\).</td><td>3 × 2: rows \([1,0]\), \([0,2]\), \([1,2]\)</td></tr>
+<tr><td>\(K^{\top}\)</td><td>The transpose of K: rows and columns swapped, so its shape is 2 × 3. Column j of \(K^{\top}\) is key j.</td><td>2 × 3: columns \([1,1]\), \([0,1]\), \([1,2]\)</td></tr>
+<tr><td>\(QK^{\top}\)</td><td>Matrix product. Entry (i, j) is the dot product \(q_i \cdot k_j\): how well token i's query matches token j's key.</td><td>3 × 3; row 1 = \([1,\ 0,\ 1]\), so entry (1, 1) = 1</td></tr>
+<tr><td>\(d_k\)</td><td>The length of the key (and query) vectors.</td><td>\(d_k=2\)</td></tr>
+<tr><td>\(\sqrt{d_k}\)</td><td>The square root of \(d_k\). Used to scale the scores down.</td><td>\(\sqrt{2}=1.4142\)</td></tr>
+<tr><td>\(/\)</td><td>Division of each entry of \(QK^{\top}\) by \(\sqrt{d_k}\).</td><td>Row 1 becomes \([0.7071,\ 0,\ 0.7071]\)</td></tr>
+<tr><td>\(\mathrm{softmax}\)</td><td>Applied to each row separately: exponentiate the entries, then divide each by the row's total. Each row becomes weights that add to 1.</td><td>Row 1 becomes \([0.4011,\ 0.1978,\ 0.4011]\)</td></tr>
+<tr><td>\(\cdot\,V\)</td><td>Multiplying the weight matrix by V: each output row is a weighted average of the rows of V.</td><td>Output row 1 = \(0.4011\cdot[1,0]+0.1978\cdot[0,2]+0.4011\cdot[1,2]=[0.8022,\ 1.1978]\)</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p><ol>
+<li><b>Queries, keys and values.</b> Token 1 has features \([1,0]\). Then \(Q_1 = [1,0]W_Q = [1,0]\), \(K_1 = [1,0]W_K = [1,1]\), \(V_1 = [1,0]W_V = [1,0]\). The same is done for tokens 2 and 3.</li>
+<li><b>Scores.</b> Entry (1, 1) is \(Q_1\cdot K_1 = [1,0]\cdot[1,1] = 1\). Entry (1, 2) is \(Q_1\cdot K_2 = [1,0]\cdot[0,1] = 0\). Entry (1, 3) is \(Q_1\cdot K_3 = [1,0]\cdot[1,2] = 1\). Row 1 of \(QK^{\top}\) is \([1,\ 0,\ 1]\).</li>
+<li><b>Scale.</b> Divide by \(\sqrt{2}=1.4142\): row 1 becomes \([0.7071,\ 0,\ 0.7071]\).</li>
+<li><b>Softmax, row 1.</b> Exponentiate: \([2.0281,\ 1,\ 2.0281]\), total 5.0562. Divide: \([0.4011,\ 0.1978,\ 0.4011]\), which adds to 1.</li>
+<li><b>Weighted average of values.</b> Output row 1 = \(0.4011\cdot[1,0] + 0.1978\cdot[0,2] + 0.4011\cdot[1,2] = [0.8022,\ 1.1978]\).</li>
+</ol>
+<p><b>End to end, one entry: token 1 looking at token 3.</b> The query of token 1 is \([1,0]\). The key of token 3 is \([1,2]\). Their dot product is \(1\cdot 1 + 0\cdot 2 = 1\). Scaled: \(1/\sqrt{2} = 0.7071\). After softmax the weight is 0.4011. That weight multiplies the value of token 3, \([1,2]\), giving \([0.4011,\ 0.8022]\). This vector is one of the three pieces that add up to output row 1.</p>
+<p><b>Why it looks like this.</b> Writing all pairwise dot products as \(QK^{\top}\) computes every query-key score in one matrix product. \(K\) is transposed so that the shapes match: \(Q\) is n × d and \(K^{\top}\) is d × n, so the product is n × n, one score for each pair. Dividing by \(\sqrt{d_k}\) keeps the scores at a moderate size. A dot product of long random vectors grows with their length, and very large scores push softmax into a nearly all-or-nothing shape where learning stalls. Softmax, applied row by row, gives each token a set of weights that add to 1, so its output is an average and keeps the scale of V. Multiplying by V then produces that average.</p>
+<p><b>Common confusion.</b> Entry (i, j) belongs to the pair "token i looks at token j", so the row index is the token doing the looking. Softmax runs along rows, so each row sums to 1 but columns do not. The output is a weighted average of the value rows V, not of the keys K or the original features X.</p>
+</details>

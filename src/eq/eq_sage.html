@@ -1,0 +1,24 @@
+<details class="eqx" open><summary>Read this equation: GraphSAGE update</summary>
+<p><b>Say it aloud.</b> "The new feature of a node is its own feature multiplied by one matrix, plus the average of its neighbours' features multiplied by a second matrix, and then negative numbers are set to zero."</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\(\mathbf{h}'_v\)</td><td>The new feature vector of node v after this layer. The apostrophe means "after the layer".</td><td>For node C: \([1.3333,\ 1.6667]\)</td></tr>
+<tr><td>\(\mathbf{h}_v\)</td><td>The current feature vector of node v, written as a row (one row of numbers, 2 entries here).</td><td>\(\mathbf{h}_C = [1,\ 1]\)</td></tr>
+<tr><td>\(W_{\text{self}}\)</td><td>A learned 2 × 2 weight matrix that is applied only to the node's own feature.</td><td>Identity matrix \(\begin{bmatrix}1&0\\0&1\end{bmatrix}\) (so it changes nothing)</td></tr>
+<tr><td>\(\mathbf{h}_v W_{\text{self}}\)</td><td>Row vector times matrix: "transform my own feature".</td><td>\([1,\ 1]\)</td></tr>
+<tr><td>\(+\)</td><td>Adds the two resulting vectors entry by entry.</td><td>\([1,1] + [0.3333,\ 0.6667]\)</td></tr>
+<tr><td>\(\operatorname{mean}\)</td><td>The average of the listed vectors, entry by entry.</td><td>Average of the neighbours of C, see below</td></tr>
+<tr><td>\(u \in \mathcal{N}(v)\)</td><td>\(u\) is one neighbour of \(v\). \(\mathcal{N}(v)\) is the set of neighbours of \(v\). The node \(v\) itself is not in this set.</td><td>\(\mathcal{N}(C) = \{A, B, D\}\)</td></tr>
+<tr><td>\(\mathbf{h}_u\)</td><td>The feature vector of neighbour \(u\).</td><td>\(h_A=[1,0]\), \(h_B=[0,1]\), \(h_D=[2,0]\)</td></tr>
+<tr><td>\(W_{\text{nbr}}\)</td><td>A second learned 2 × 2 weight matrix, used only for the neighbour average.</td><td>\(\begin{bmatrix}0.5&0.5\\-0.5&0.5\end{bmatrix}\)</td></tr>
+<tr><td>\(\mathrm{ReLU}(z)\)</td><td>Keeps positive numbers and replaces negative numbers by 0. It is applied to each entry.</td><td>Both entries of C are positive, so nothing changes</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p><ol>
+<li>Own part: \(\mathbf{h}_C W_{\text{self}} = [1,1]\begin{bmatrix}1&0\\0&1\end{bmatrix} = [1,1]\). The identity matrix does nothing, so this is just the feature of C.</li>
+<li>Neighbour average: the neighbours of C are A, B and D. Their sum is \([1,0]+[0,1]+[2,0]=[3,1]\). Dividing by the count 3 gives \(\operatorname{mean}=[1,\ 0.3333]\).</li>
+<li>Neighbour part: \([1,\ 0.3333]\begin{bmatrix}0.5&0.5\\-0.5&0.5\end{bmatrix} = [1\cdot 0.5 + 0.3333\cdot(-0.5),\ 1\cdot 0.5 + 0.3333\cdot 0.5] = [0.3333,\ 0.6667]\).</li>
+<li>Add the two parts: \([1,1] + [0.3333,\ 0.6667] = [1.3333,\ 1.6667]\).</li>
+<li>ReLU: both entries are positive, so the result stays \([1.3333,\ 1.6667]\). This is row C of the page's \(H'\).</li>
+</ol>
+<p><b>Why it looks like this.</b> A node's own feature and the summary of its neighbours play different roles, so each gets its own weight matrix. This lets the network learn how much to trust itself and how much to trust its neighbourhood. The neighbour average is taken over \(\mathcal{N}(v)\) only, without v. The self term already supplies v's own feature through \(W_{\text{self}}\), so adding v to the average would count it twice and mix the two roles. The mean (rather than the sum) keeps the scale the same for a node with 3 neighbours and a node with 300. ReLU adds the nonlinearity that lets stacked layers represent more than a single linear map.</p>
+<p><b>Common confusion.</b> The mean is not taken over the node and its neighbours together. The page's toy node C has 3 neighbours, so the mean divides by 3 (not 4), and the self term is handled separately by \(W_{\text{self}}\).</p>
+</details>

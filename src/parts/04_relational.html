@@ -3,6 +3,7 @@
 <h2><span class="num">13</span>Heterogeneous graphs: different node types, different weights</h2>
 <p>Real graphs mix kinds of nodes. A shop has customers, products and transactions. They have different columns (an age is not a price), different meanings, and edges between them mean different things. A single shared W would force "age" and "price" through the same weights. Heterogeneous GNNs give each <b>relation type</b> its own weights. R-GCN (Schlichtkrull et al., 2018) is the classic example. It uses one shared matrix for the node's own feature; the version below is a typed generalisation in which each node type also gets its own self weight, as heterogeneous extensions do:</p>
 ⟦dm(r"\mathbf{h}'_v=\mathrm{ReLU}\Big(\mathbf{h}_v W_{\text{self}}^{\text{type}(v)}+\sum_{r}\ \operatorname{mean}_{u\in\mathcal{N}_r(v)}(\mathbf{h}_u)\,W_r\Big)")⟧
+<!--EQ:eq_rgcn-->
 <p>We now introduce the <b>mini shop database</b> that stays with us until the end of the page. It has three tables:</p>
 <div class="grid2"><div><b>customers</b>⟦db_tables()[0]⟧<b>products</b>⟦db_tables()[1]⟧</div><div><b>transactions</b> (each row points to one customer and one product with foreign keys)⟦db_tables()[2]⟧</div></div>
 <p>Each row becomes a node, and each foreign-key link becomes an edge. Customer feature = (age ÷ 10, premium flag), product feature = (price ÷ 100, electronics flag), transaction feature = (amount ÷ 100, 1). All three have 2 numbers so the arithmetic stays small.</p>

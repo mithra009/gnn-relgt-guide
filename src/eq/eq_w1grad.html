@@ -1,0 +1,23 @@
+<details class="eqx" open><summary>Read this equation: the ReLU switch and the first-layer gradient</summary>
+<p><b>Say it aloud.</b> The blame passes through a hidden unit only where that unit was switched on, and the gradient for the first-layer weights is the graph-smoothed features multiplied by that blame; the weights then move by minus eta times this gradient (next panel).</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\( \frac{\partial \mathcal{L}}{\partial \mathrm{pre}} \)</td><td>The blame at the pre-activations: the values just before ReLU is applied. Same shape as H.</td><td>5 × 2: [[-0.150144, 0.105100], [0, 0], [0, 0], [0, 0], [0.372653, -0.260857]].</td></tr>
+<tr><td>\( = \)</td><td>"is equal to".</td><td>-</td></tr>
+<tr><td>\( \frac{\partial \mathcal{L}}{\partial H} \)</td><td>The blame arriving at the hidden features, from eq_backprop.</td><td>The same 5 × 2 matrix as the row above (the mask changes nothing here, see step 3).</td></tr>
+<tr><td>\( \odot \)</td><td>Elementwise product: multiply entry by entry, same position. Each entry of blame is multiplied by its own mask value only.</td><td>Entry [A, 0] is multiplied by 1; entry [C, 1] by 0.</td></tr>
+<tr><td>\( \mathbf{1}[\mathrm{pre} \gt 0] \)</td><td>The indicator function. It is 1 where the pre-activation is strictly greater than 0, and 0 everywhere else.</td><td>Mask: rows A, B, D, E are [1, 1]. Row C is [1, 0], because pre(C, 1) = -0.354145.</td></tr>
+<tr><td>\( \mathrm{pre} \)</td><td>The pre-activation: PX times W1, before ReLU. ReLU keeps positive values and sets negative ones to 0.</td><td>Row A = [0.933013, 0.124402]. Row C = [1.385363, -0.354145]. Row E = [1.316497, 0.346803].</td></tr>
+<tr><td>\( PX \)</td><td>The graph-smoothed features, P times X. Each node's row mixes its own features with its neighbours' features, using the weights in P.</td><td>5 × 2. Row A = [0.622008, 0.622008]. Row E = [0.816497, 1.000000].</td></tr>
+<tr><td>\( (PX)^{\top} \)</td><td>PX transposed: 2 × 5.</td><td>Shape 2 × 5.</td></tr>
+<tr><td>\( \frac{\partial \mathcal{L}}{\partial W_1} \)</td><td>How the loss changes when each entry of the first-layer weights W1 changes. Same shape as W1.</td><td>2 × 2: [[0.210880, -0.147616], [0.279263, -0.195484]].</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p><ol>
+<li>Start with dL/dH from eq_backprop. Its nonzero entries are only on rows A and E.</li>
+<li>Find the switch for each entry. The pre-activations of rows A and E are both positive, so their switches are 1 and their blame passes through. Row C, column 1 has pre = -0.354145, so that switch is 0. (Row C has no blame anyway, so this does not change any number.)</li>
+<li>Multiply elementwise. dL/dpre[A, 0] = -0.150144 × 1 = -0.150144. dL/dpre[A, 1] = 0.105100 × 1 = 0.105100. dL/dpre[E, 1] = -0.260857 × 1 = -0.260857. The result matches the matrix above. In this example the mask zeroes no nonzero number; it matters on other data.</li>
+<li>Compute dL/dW1 = (PX)-transposed times dL/dpre. The shapes are (2 × 5)(5 × 2) = 2 × 2. Entry [0, 0] is a sum over the five nodes: PX[node, 0] × dpre[node, 0]. Only A and E are nonzero: 0.6220085 × (-0.150144) = -0.0933905, and 0.8164966 × 0.372653 = 0.3042701. Their sum is 0.2108796, which rounds to 0.210880.</li>
+<li>Nodes B, C and D add nothing to that sum, because their dL/dpre rows are zero, even though their features are inside PX.</li>
+</ol>
+<p><b>Why it looks like this.</b> ReLU is max(0, x). Its slope is 1 where x is positive and 0 where x is negative, so the indicator 1[pre &gt; 0] is exactly the slope, and the elementwise product sends blame only through units that were on. The gradient uses PX rather than the raw X because the forward pass computed pre = PX times W1. The derivative of pre with respect to W1 is whatever multiplied W1 in the forward pass, and that was PX. Using X would describe a model that ignores the graph, which is a different model.</p>
+<p><b>Common confusion.</b> PX is not X. Each row of PX already contains neighbour information, so W1 learns from the graph, not from one node alone. Also, 1[pre &gt; 0] is not a probability; it is an on/off switch for each entry.</p>
+</details>

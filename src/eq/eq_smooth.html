@@ -1,0 +1,26 @@
+<details class="eqx" open><summary>Read this equation: over-smoothing limit</summary>
+<p><b>Say it aloud.</b> "If we keep passing features around the graph, after very many rounds every node ends up with the same value, once we undo the degree scaling."</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\(x\)</td><td>A vector with one number per node: here, the first feature of every node (the first column of X).</td><td>\(x=[1,\ 0,\ 1,\ 2,\ 0]\) for nodes A, B, C, D, E</td></tr>
+<tr><td>\(P\)</td><td>The GCN propagation matrix \(\tilde{D}^{-1/2}\hat{A}\tilde{D}^{-1/2}\). Entry \((i,j)\) mixes node j into node i. Zero means "not adjacent".</td><td>5 × 5, row C = \([0.2887,\ 0.2887,\ 0.25,\ 0.2887,\ 0]\)</td></tr>
+<tr><td>\(P^k\)</td><td>\(P\) multiplied by itself \(k\) times. \(P^k x\) means "apply \(P\) to \(x\) k times in a row".</td><td>\(P^1 x = [0.6220,\ 0.6220,\ 1.1160,\ 0.9553,\ 0.8165]\)</td></tr>
+<tr><td>\((P^k x)_i\)</td><td>Entry i of the vector \(P^k x\): the value at node i after k rounds.</td><td>For node A and k = 1: \(0.6220\)</td></tr>
+<tr><td>\(i\)</td><td>A node index.</td><td>A, B, C, D or E</td></tr>
+<tr><td>\(\tilde{d}_i\)</td><td>The degree of node i with its self-loop included: the number of neighbours plus 1 (the entries of \(\hat{A}\) in row i add up to this).</td><td>\(\tilde{d}=[3,\ 3,\ 4,\ 3,\ 2]\)</td></tr>
+<tr><td>\(\sqrt{\tilde{d}_i}\)</td><td>The square root of that degree.</td><td>\([1.7321,\ 1.7321,\ 2,\ 1.7321,\ 1.4142]\)</td></tr>
+<tr><td>\(\xrightarrow{k\to\infty}\)</td><td>"Gets closer and closer to, as k becomes very large." It is a limit, not a value reached after finitely many steps.</td><td>Within 0.0001 of the limit after 36 steps in our check, and within 0.000002 after 50</td></tr>
+<tr><td>\(\sum_j\)</td><td>Sum over all nodes j.</td><td>Sum over A to E</td></tr>
+<tr><td>\(\sqrt{\tilde{d}_j}\,x_j\)</td><td>Each node's value x_j, weighted by its square-rooted degree.</td><td>Terms: 1.7321, 0, 2, 3.4641, 0</td></tr>
+<tr><td>\(\frac{\cdots}{\cdots}\)</td><td>Division: numerator divided by denominator.</td><td>\(7.1962 / 15 = 0.4797\)</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p><ol>
+<li><b>Degrees and root degrees.</b> Count each node and its neighbours, plus the self-loop: \(\tilde{d}=[3,3,4,3,2]\), so \(\sqrt{\tilde{d}}=[1.7321,1.7321,2,1.7321,1.4142]\).</li>
+<li><b>One round.</b> Each row of P mixes a node with its neighbours, using weights \(1/\sqrt{\tilde{d}_i\tilde{d}_j}\). Row C of P is \([0.2887,0.2887,0.25,0.2887,0]\). Then \(Px = [0.6220,0.6220,1.1160,0.9553,0.8165]\).</li>
+<li><b>Repeat.</b> Apply P again: \(P^2 x = [0.7368,0.7368,0.9139,0.9739,0.7983]\). Dividing node A by \(\sqrt{3}\) gives the sequence 0.5774 (k = 0), 0.3591 (k = 1), 0.4254 (k = 2), 0.4359 (k = 3), 0.4532 (k = 5). It settles toward 0.4797, which is the limit.</li>
+<li><b>Limit numerator.</b> \(\sum_j \sqrt{\tilde{d}_j}\,x_j = 1.7321\cdot 1 + 1.7321\cdot 0 + 2\cdot 1 + 1.7321\cdot 2 + 1.4142\cdot 0 = 3\sqrt{3} + 2 = 7.1962\).</li>
+<li><b>Limit denominator.</b> \(\sum_j \tilde{d}_j = 3+3+4+3+2 = 15\).</li>
+<li><b>Divide.</b> \(7.1962 / 15 = 0.4797\). Every node's value, divided by its \(\sqrt{\tilde{d}_i}\), approaches this same number.</li>
+</ol>
+<p><b>Why it looks like this.</b> P repeatedly mixes each node with its neighbours, so differences between nodes shrink with each round. Over many rounds the vector \(P^k x\) settles onto a single pattern: the square roots of the degrees, \(\sqrt{\tilde{d}}\) (an <i>eigenvector</i> of P: a direction that P only stretches and never turns. Here P times \(\sqrt{\tilde{d}}\) equals \(\sqrt{\tilde{d}}\) exactly, a stretch factor of 1, the largest possible). Dividing by \(\sqrt{\tilde{d}_i}\) removes that pattern, so the result is the same number for every node. The limit weights each node by its square-rooted degree, which is why it is not the plain average of x. The plain average is \(0.8\), while the limit is \(0.4797\). The square root appears because P is built symmetrically, with \(\tilde{D}^{-1/2}\) on both sides.</p>
+<p><b>Common confusion.</b> P is not a row-average: its rows do not add up to 1 (row C adds to 1.1160). So "averaging" here is loose wording for "mixing with neighbours". Also, the limit is not reached after a few layers: at k = 5 the values still differ across nodes (node E is 0.5326 and node A is 0.4532). Real GNNs use only a few layers, so the effect is a warning about depth, not an everyday event.</p>
+</details>

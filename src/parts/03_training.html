@@ -12,27 +12,33 @@
 <h3>Step 2: the loss</h3>
 <p>Cross-entropy for one labelled node is −ln(probability the model gave to the true class). Averaging over the two labelled nodes:</p>
 ⟦dm(r"\mathcal{L}=-\tfrac12\Big(\ln p_{A,0}+\ln p_{E,1}\Big)=-\tfrac12\Big(\ln " + f(c.Pm[0][0]) + r"+\ln " + f(c.Pm[4][1]) + r"\Big)=" + f(c.loss0))⟧
+<!--EQ:eq_ce-->
 <div class="box intuition"><span class="t">Intuition</span>If the model gave the true class probability 1, the loss would be 0. If it gave 0.5 (a coin flip over 2 classes) the loss for that node is ln 2 ≈ 0.693. A loss around 0.86 means the model is, on average, doing slightly worse than guessing: plausible for random weights.</div>
 <h3>Step 3: backward pass (the chain rule, one matrix at a time)</h3>
 <p>We want how the loss changes when each weight changes. Go backwards, reusing earlier results.</p>
 <h4>(a) Gradient at the logits</h4>
 <p>For softmax followed by cross-entropy there is a famous clean result: the gradient with respect to the logits of a labelled node is <code>(p − onehot(label)) / n</code>, where n = 2 is the number of labelled nodes. Unlabelled rows get 0.</p>
 ⟦dm(r"\frac{\partial\mathcal{L}}{\partial Z}=" + bm(c.dZ))⟧
+<!--EQ:eq_grad-->
 <p>Row A = (⟦f(c.Pm[0][0])⟧ − 1, ⟦f(c.Pm[0][1])⟧ − 0)/2 = ⟦vl(c.dZ[0])⟧. Read the sign: the first entry is negative, meaning "increase the class-0 logit of A to lower the loss".</p>
 <h4>(b) Classifier weights</h4>
 <p>Since Z = HW₂, the gradient is <code>∂L/∂W₂ = Hᵀ · ∂L/∂Z</code>, and the gradient flowing back into the hidden layer is <code>∂L/∂H = (∂L/∂Z) · W₂ᵀ</code>.</p>
 ⟦dm(r"\frac{\partial\mathcal{L}}{\partial W_2}=H^{\top}\frac{\partial\mathcal{L}}{\partial Z}=" + bm(c.dW2) + r"\qquad \frac{\partial\mathcal{L}}{\partial H}=" + bm(c.dH))⟧
+<!--EQ:eq_backprop-->
 <h4>(c) Through the ReLU</h4>
+<p class="small">In this particular example the mask changes no visible number: the only non-zero rows of the gradient belong to A and E, and both have positive pre-activations. For other nodes or other weights it would zero some entries out.</p>
 <p>ReLU passes the gradient where its input was positive and blocks it where it was negative or zero. We multiply elementwise by the indicator 1[pre &gt; 0] using the pre-activations from step 1:</p>
-⟦dm(r"\frac{\partial\mathcal{L}}{\partial \text{pre}}=" + bm(c.dpre))⟧
+⟦dm(r"\frac{\partial\mathcal{L}}{\partial \text{pre}}=\frac{\partial\mathcal{L}}{\partial H}\odot\mathbf{1}[\text{pre}\gt0]=" + bm(c.dpre))⟧
 <h4>(d) First-layer weights</h4>
 <p>Since pre = (PX)W₁, the gradient is <code>∂L/∂W₁ = (PX)ᵀ · ∂L/∂pre</code>. Here is where the graph enters learning: PX already contains the neighbours.</p>
 ⟦dm(r"\frac{\partial\mathcal{L}}{\partial W_1}=(PX)^{\top}\frac{\partial\mathcal{L}}{\partial \text{pre}}=" + bm(c.dW1))⟧
+<!--EQ:eq_w1grad-->
 <div class="box hand"><span class="t">Check it numerically</span>A gradient is a claim about slopes, so it can be tested. For each of the 8 weights we nudged it by ±0.000001, recomputed the loss, and divided the loss difference by the step. All 8 estimates agreed with the formulas above to better than 0.000001. (The check found one useful trap while I built this example: if a pre-activation is <i>exactly</i> 0, the ReLU has a kink there and the textbook gradient and the numerical slope can disagree. The weights above avoid that.)</div>
 <h3>Step 4: update</h3>
 <p>Gradient descent moves each weight a little against its gradient. With learning rate η = ⟦c.lr⟧:</p>
 ⟦dm(r"W_1\leftarrow W_1-\eta\,\frac{\partial\mathcal{L}}{\partial W_1}=" + bm(c.W1n) + r"\qquad W_2\leftarrow W_2-\eta\,\frac{\partial\mathcal{L}}{\partial W_2}=" + bm(c.W2n))⟧
-<p>Running the forward pass again with the new weights gives loss <b>⟦f(c.loss1)⟧</b>, down from ⟦f(c.loss0)⟧. One step improved the model. Training is just this step repeated, over many (mini-)batches, until the loss stops improving.</p>
+<!--EQ:eq_update-->
+<p>Running the forward pass again with the new weights gives loss <b>⟦f(c.loss1, 6)⟧</b>, down from ⟦f(c.loss0, 6)⟧. One step improved the model. Training is just this step repeated, over many mini-batches (small groups of nodes, see section 12), until the loss stops improving.</p>
 <div class="box pitfall"><span class="t">Pitfall</span>A learning rate that is too large can overshoot: the loss goes up instead of down. Always watch the loss. A second classic mistake is evaluating on nodes that were used for training, or (for relational data) using information from the future; section 14 treats the second one.</div>
 </section>
 

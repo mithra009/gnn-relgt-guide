@@ -1,0 +1,23 @@
+<details class="eqx" open><summary>Read this equation: the gradient at the logits</summary>
+<p><b>Say it aloud.</b> For each labelled node, the change in loss caused by its scores is its predicted probabilities minus the true answer, divided by two; unlabelled nodes get zero.</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\( \frac{\partial \mathcal{L}}{\partial Z} \)</td><td>The gradient of the loss with respect to the logits. It is a matrix with the same shape as Z. Entry (i, k) answers: if I nudge score z(i, k) up a tiny bit, how much does the loss change?</td><td>A 5 × 2 matrix (5 nodes, 2 classes).</td></tr>
+<tr><td>\( \partial \)</td><td>The curly d is the partial-derivative sign. Read dL/dZ as &quot;how much L changes per small change in Z&quot;: a slope. Nudge one score by a tiny amount, hold the rest fixed, and divide the change in loss by the nudge.</td><td>Here it means "change one score, hold the rest".</td></tr>
+<tr><td>\( Z \)</td><td>The logit matrix: raw scores before softmax, Z = H W2. One row per node, one column per class.</td><td>5 × 2. Row A = [0.429186, -0.416746].</td></tr>
+<tr><td>\( p \)</td><td>The softmax probabilities from eq_ce (the probability table of the forward pass).</td><td>Row A = [0.699713, 0.300287]. Row E = [0.745306, 0.254694].</td></tr>
+<tr><td>\( \mathrm{onehot}(\mathrm{label}) \)</td><td>A row of zeros with a single 1 in the true class. Think of it as "the answer key".</td><td>For A (label 0): [1, 0]. For E (label 1): [0, 1].</td></tr>
+<tr><td>\( - \)</td><td>Subtract the answer key from the predicted probabilities.</td><td>Row A: [0.699713 - 1, 0.300287 - 0].</td></tr>
+<tr><td>\( n \)</td><td>The number of labelled nodes. The loss is an average over them, so each labelled row is divided by n.</td><td>n = 2.</td></tr>
+<tr><td>\( / n \)</td><td>Divide by 2. This comes from the one half in the loss.</td><td>Row A becomes [-0.150144, 0.150144].</td></tr>
+<tr><td>\( 0 \) (unlabelled rows)</td><td>Nodes B, C and D have no label, and the loss does not look at their scores, so their rows are zero.</td><td>Rows B, C and D are [0, 0].</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p><ol>
+<li>Start from the probabilities of eq_ce. Row A is [0.699713, 0.300287] and row E is [0.745306, 0.254694].</li>
+<li>Row A, the true class is 0, so subtract the answer key [1, 0]: [0.699713 - 1, 0.300287 - 0] = [-0.300287, 0.300287].</li>
+<li>Divide by n = 2: [-0.150144, 0.150144]. This is row A of the gradient matrix shown above.</li>
+<li>Row E, the true class is 1, so subtract [0, 1]: [0.745306 - 0, 0.254694 - 1] = [0.745306, -0.745306]. Divide by 2: [0.372653, -0.372653]. This is row E of the gradient matrix shown above.</li>
+<li>Stack the five rows in node order A, B, C, D, E. B, C and D are zero rows. The result is [[-0.150144, 0.150144], [0, 0], [0, 0], [0, 0], [0.372653, -0.372653]].</li>
+</ol>
+<p><b>Why it looks like this.</b> For one labelled node the loss is -ln p(y), where y is the true class. Taking the log of a probability undoes the exp, so the loss becomes &quot;score of the true class minus log of the sum of all exps&quot;. Differentiating that with respect to a score z(k) gives p(k) minus 1 if k is the true class and p(k) otherwise. You do not need to derive it here: the result is simply &quot;prediction minus answer key&quot;. That is the clean result "prediction minus truth". The sign reads as: a negative entry means raising that score lowers the loss, so for node A raising the class-0 score helps. Dividing by n appears because the loss is an average, so each labelled node carries its share.</p>
+<p><b>Common confusion.</b> The numbers in this matrix are slopes, not losses. A negative entry does not mean the score is negative; it means the loss goes down when that score goes up. Unlabelled zero rows do not mean those nodes are irrelevant; they mean the loss does not read their scores directly. Their features still reach A and E through the graph (see eq_w1grad).</p>
+</details>

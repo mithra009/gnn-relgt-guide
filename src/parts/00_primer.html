@@ -1,0 +1,54 @@
+<section id="readmath">
+<h2><span class="num">Primer</span>How to read the maths on this page</h2>
+<p>Equations look hostile mostly because of notation, not because of difficulty. Almost every formula on this page is a short recipe: <i>take these numbers, combine them like this, get that number</i>. This primer teaches you to read the handwriting. After the main equations of each chapter (the message-passing layers, GCN, attention, the training steps, the RelGT token and attention equations) you will find a <b>Read this equation</b> panel that goes through it symbol by symbol with the real numbers of our small example. Formulas in the cheat sheet and practice problems do not have panels, but they reuse the same notation.</p>
+<div class="box intuition"><span class="t">Three habits that make equations easy</span>
+<b>1. Read it aloud.</b> Turn symbols into words: "h of v equals the sum over u in the neighbours of v of …". Speaking it slows you down enough to understand it.<br>
+<b>2. Ask what shape each thing is.</b> Is it a single number, a row of numbers (a vector), or a table of numbers (a matrix)? Most mistakes come from not knowing that.<br>
+<b>3. Plug in the smallest example.</b> Our toy graph has 5 nodes and 2 numbers per node. If you can follow the arithmetic for one node, you can follow the equation.</div>
+<div class="box note"><span class="t">One honest warning</span>Notation is a convention, and conventions have exceptions. The same symbol can mean different things in different places (for example \(L\) is the Laplacian, \(\mathcal{L}\) is the loss, and later a capital \(L\) also counts layers). The rules below are what is <i>usual</i> and what this page does; when a symbol is new, look at the text right next to it, which always says what it is.</div>
+<h3>Things, with names</h3>
+<table class="t"><thead><tr><th>You see</th><th>Say it as</th><th>It means</th><th>Example on this page</th></tr></thead><tbody>
+<tr><td>\(x,\ n,\ d\)</td><td>"x", "n", "d"</td><td>A single number (a <b>scalar</b>). Plain italic letters are usually numbers.</td><td>\(n=5\) nodes, \(d=2\) numbers per node</td></tr>
+<tr><td>\(\mathbf{x},\ \mathbf{h}_v\)</td><td>"bold x", "h of v"</td><td>A <b>vector</b>: an ordered list of numbers. Bold letters are lists. Here always written as a <i>row</i>.</td><td>\(\mathbf{x}_C=[1,\ 1]\)</td></tr>
+<tr><td>\(X,\ W,\ P\)</td><td>"capital X"</td><td>A <b>matrix</b>: a table of numbers with rows and columns. Capital letters are usually tables.</td><td>\(X\) is 5 rows (nodes) by 2 columns</td></tr>
+<tr><td>\(A,\ B,\ C,\ D,\ E\)</td><td>"node A" ...</td><td>Capital letters in <i>plain</i> type or in a figure can also be <b>names of nodes</b>. Context tells you which. (\(A\) the adjacency table is italic; node A is upright.)</td><td>"node C has neighbours A, B, D"</td></tr>
+<tr><td>\(\{A,B,D\}\)</td><td>"the set A, B, D"</td><td>Curly braces list the members of a <b>set</b>. Order and repeats do not matter.</td><td>the neighbours of C</td></tr>
+<tr><td>\(\mathcal{N}(v)\)</td><td>"neighbourhood of v"</td><td>The set of nodes joined to v by an edge.</td><td>\(\mathcal{N}(C)=\{A,B,D\}\)</td></tr>
+<tr><td>\(\mathbb{R}^{n\times d}\)</td><td>"R n by d"</td><td>"The set of tables of real numbers with n rows and d columns". Just a shape label.</td><td>\(X\in\mathbb{R}^{5\times 2}\)</td></tr>
+</tbody></table>
+<h3>Little marks around a letter</h3>
+<table class="t"><thead><tr><th>You see</th><th>Say it as</th><th>It means</th></tr></thead><tbody>
+<tr><td>\(x_i,\ A_{ij}\)</td><td>"x sub i", "A i j"</td><td>A <b>subscript</b> picks an item: the i-th number of x, or the entry in row i and column j of A. It can also just be a name, like \(\mathbf{x}_C\) for "the features of node C".</td></tr>
+<tr><td>\(x^2,\ x^{-1/2},\ P^k\)</td><td>"x squared", "x to the minus a half", "P to the k"</td><td>A <b>superscript number</b> that an operation applies to is a power. \(x^{-1/2}\) is one over the square root of x. For a matrix, \(P^k\) means multiplying P by itself k times.</td></tr>
+<tr><td>\(\mathbf{h}^{(\ell)},\ H^{1},\ W^{\text{type}}\)</td><td>"h at layer ell", "H one"</td><td>A superscript can also be a <b>label</b> that is not a power: the layer number, or a name. Bracketed labels like \(\mathbf{h}^{(2)}\) are clearly labels; unbracketed ones such as \(H^{1}\) (the output of layer 1) rely on context.</td></tr>
+<tr><td>\(W^{\top}\)</td><td>"W transpose"</td><td>Flip a table over its diagonal: rows become columns. A 5×2 table becomes 2×5.</td></tr>
+<tr><td>\(\hat{A},\ \tilde{d}\)</td><td>"A hat", "d tilde"</td><td>A hat or tilde marks a quantity derived from the plain one, and its meaning is set where it appears. Here \(\hat{A}=A+I\) (self-loops added) and \(\tilde d\) is degree plus one. In other texts a hat often means "an estimate".</td></tr>
+</tbody></table>
+<h3>Operations</h3>
+<table class="t"><thead><tr><th>You see</th><th>Say it as</th><th>It means</th><th>Tiny example</th></tr></thead><tbody>
+<tr><td>\(\sum_{i=1}^{3} x_i\)</td><td>"sum of x i, i from 1 to 3"</td><td>Add up the x's: a loop that adds. The text below the sigma says where the loop starts, the text above says where it stops.</td><td>for the list \(\mathbf{x}=(2,5,1)\): \(2+5+1=8\)</td></tr>
+<tr><td>\(\sum_{u\in\mathcal{N}(v)}\)</td><td>"sum over u in the neighbours of v"</td><td>Loop over every neighbour u of node v. The symbol \(\in\) means "is a member of".</td><td>for v = C: u = A, B, D</td></tr>
+<tr><td>\(\mathbf{x}\,W\)</td><td>"x times W"</td><td>Row vector times matrix: each output number is the dot product of x with one column of W.</td><td>\([1,1]\,W_1=[1.5,\ 0.2]\)</td></tr>
+<tr><td>\(\mathbf{a}\cdot\mathbf{b}\)</td><td>"a dot b"</td><td>The <b>dot product</b>: multiply matching entries and add them up.</td><td>\([1,2]\cdot[3,4]=1\cdot3+2\cdot4=11\)</td></tr>
+<tr><td>\(\mathbf{a}\odot\mathbf{b}\)</td><td>"a times b, entry by entry"</td><td>The <b>elementwise product</b>: multiply matching entries but do not add.</td><td>\([1,2]\odot[3,4]=[3,8]\)</td></tr>
+<tr><td>\([\mathbf{a}\,\|\,\mathbf{b}]\)</td><td>"a concatenated with b"</td><td>Between two lists, the double bar means glue them end to end into one longer list. (Around a single vector, \(\|\mathbf{x}\|\) means its length, see below.)</td><td>\([1,2]\,\|\,[3]=[1,2,3]\)</td></tr>
+<tr><td>\(\|\mathbf{x}\|\)</td><td>"norm of x"</td><td>The <b>length</b> of a vector: the square root of the sum of squares.</td><td>\(\|[3,4]\|=\sqrt{9+16}=5\)</td></tr>
+<tr><td>\(\max(0,z)\)</td><td>"max of zero and z"</td><td>The larger of the two. This is the <b>ReLU</b>: negatives become 0, positives stay.</td><td>\(\max(0,-1.2)=0\)</td></tr>
+<tr><td>\(\exp(z),\ \ln z\)</td><td>"e to the z", "natural log of z"</td><td>Opposites: \(\ln(\exp(z))=z\). exp turns any number into a positive one; ln turns a product into a sum.</td><td>\(\exp(0)=1\), \(\ln 1=0\)</td></tr>
+<tr><td>\(\mathrm{softmax}(\mathbf{z})_i=\dfrac{\exp(z_i)}{\sum_j\exp(z_j)}\)</td><td>"softmax"</td><td>Turns any list of numbers into <b>weights</b>: positive, and adding up to 1. Bigger scores get bigger weights. Attention and the classifier both use it.</td><td>\(\mathrm{softmax}([1,2])=[0.2689,\ 0.7311]\)</td></tr>
+<tr><td>\(\mathrm{onehot}(k)\)</td><td>"one-hot of k"</td><td>A list of zeros with a single 1 in position k. Multiplying a matrix by it just picks out one column.</td><td>\(\mathrm{onehot}(2)\) among 3 = \([0,1,0]\)</td></tr>
+<tr><td>\(\mathbf{1}[\text{cond}]\)</td><td>"indicator of cond"</td><td>1 if the condition is true, 0 if false.</td><td>\(\mathbf{1}[3\gt0]=1\)</td></tr>
+<tr><td>\(\arg\min_k\)</td><td>"the k that makes it smallest"</td><td>Not the smallest value but <i>which</i> k gives it.</td><td>for \([4,1,3]\), position 2</td></tr>
+<tr><td>\(\mathrm{diag}(\mathbf{d})\)</td><td>"diagonal matrix of d"</td><td>A table with the numbers of d down the diagonal and zeros elsewhere.</td><td>\(\mathrm{diag}([2,3])=\begin{bmatrix}2&amp;0\\0&amp;3\end{bmatrix}\)</td></tr>
+<tr><td>\(k\to\infty\)</td><td>"as k goes to infinity"</td><td>"What happens if we keep going for ever." Used for limits.</td><td>\(P^k x\) settles down</td></tr>
+</tbody></table>
+<h3>Changing and learning</h3>
+<table class="t"><thead><tr><th>You see</th><th>Say it as</th><th>It means</th><th>Tiny example</th></tr></thead><tbody>
+<tr><td>\(a\leftarrow b\)</td><td>"a becomes b"</td><td>An <b>assignment</b>, as in programming: replace a by b. Not an equality claim.</td><td>\(W\leftarrow W-\eta\,g\)</td></tr>
+<tr><td>\(\eta\)</td><td>"eta"</td><td>The <b>learning rate</b>: how big each training step is.</td><td>\(\eta=0.5\) in chapter 3</td></tr>
+<tr><td>\(\dfrac{\partial\mathcal{L}}{\partial W}\)</td><td>"partial L partial W"</td><td>A <b>slope</b>: if I nudge W a tiny bit, how much does the loss \(\mathcal{L}\) change per unit of nudge? Call this slope \(g\), the <b>gradient</b>. It points uphill; training steps the <i>opposite</i> way, downhill.</td><td>slope +2: lowering W by 0.1 lowers \(\mathcal{L}\) by about 0.2</td></tr>
+<tr><td>chain rule</td><td>"the chain rule"</td><td>If a result is made by a chain of steps, its slope is the product of the slopes of the steps. Backpropagation applies this one step at a time, from the output backwards.</td><td>\(y=(2x)^2\): slope \(=2\cdot(2x)\cdot2\)</td></tr>
+</tbody></table>
+<div class="box pitfall"><span class="t">Pitfall: clashes you will meet</span>\(\sigma\) is the nonlinearity in the message-passing template, but also the sigmoid function and a standard deviation in other places. \(E\) can be node E or the edge set. A double bar is concatenation or a length. A hat is not always the same operation. Whenever a symbol could be ambiguous, the text next to it, and the symbol table of its equation panel, say which one is meant.</div>
+<div class="box note"><span class="t">Where to go from here</span>Chapter 1 builds the objects (graph, matrices). Chapter 2 introduces the layer equations one at a time. Whenever you reach a main equation, look just below it for the "Read this equation" panel.</div>
+</section>

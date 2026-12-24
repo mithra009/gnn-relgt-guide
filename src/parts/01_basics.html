@@ -9,7 +9,7 @@
 <circle class="n" cx="40" cy="30" r="15"/><circle class="n" cx="40" cy="150" r="15"/><circle class="n c" cx="105" cy="90" r="17"/><circle class="n" cx="170" cy="90" r="15"/><circle class="n" cx="225" cy="90" r="15"/>
 <text x="40" y="35">A</text><text x="40" y="155">B</text><text x="105" y="95">C</text><text x="170" y="95">D</text><text x="225" y="95">E</text></g></svg></div>
 <div class="grid2">
-<div class="box note"><span class="t">How to read this page</span>Boxes tell you what kind of text you are in: <b>Intuition</b> (the picture in your head), <b>By hand</b> (explicit arithmetic you can check), <b>Pitfall</b> (a common mistake), and <b>From the paper</b> (a statement taken from the RelGT paper). Widgets marked <i>Lab</i> are interactive and use the same numbers as the text.</div>
+<div class="box note"><span class="t">How to read this page</span>Boxes tell you what kind of text you are in: <b>Intuition</b> (the picture in your head), <b>By hand</b> (explicit arithmetic you can check), <b>Pitfall</b> (a common mistake), and <b>From the paper</b> (a statement taken from the RelGT paper). Widgets marked <i>Lab</i> are interactive and use the same numbers as the text. Under the main equations of each chapter, a <b>Read this equation</b> panel explains it in words, symbol by symbol, with the real numbers of our example; the Primer at the start of chapter 1 teaches the notation.</div>
 <div class="box note"><span class="t">Conventions used throughout</span>Features are <b>row vectors</b>: a layer computes <code>x·W</code>, not <code>W·x</code>. A graph with <b>n</b> nodes has a feature matrix <b>X</b> (n × d). Subscripts name nodes (<code>x_C</code> is the feature row of node C). Numbers are rounded to 4 decimals only for display.</div>
 </div>
 </section>
@@ -43,6 +43,7 @@
 <h3>Feature matrix and adjacency matrix</h3>
 <p>Stack the node features as rows to get the feature matrix <b>X</b>. The adjacency matrix <b>A</b> has <code>A[i][j] = 1</code> when nodes i and j are joined by an edge, otherwise 0. Because the graph is undirected, A is symmetric. Rows and columns follow the order A, B, C, D, E.</p>
 ⟦dm("X=" + bm(c.X) + r"\qquad A=" + bm(c.A))⟧
+<!--EQ:eq_matrix-->
 <p>Reading row C of A (the third row): <code>[1, 1, 0, 1, 0]</code>. C is adjacent to A, B and D. That is exactly what "neighbours of C" means.</p>
 <h3>Degree matrix</h3>
 <p>The <b>degree</b> of a node is its number of neighbours, the row sum of A. Collect degrees on a diagonal to get D.</p>
@@ -53,6 +54,7 @@
 <h3>The graph Laplacian</h3>
 <p>The Laplacian <code>L = D − A</code> measures how much a signal on the nodes varies across edges: for a feature vector <b>f</b> one can show <code>fᵀLf = Σ over edges (fᵢ − fⱼ)²</code>, which is zero when connected nodes have equal values. It will return in section 17, where its eigenvectors serve as <b>positional encodings</b>.</p>
 ⟦dm("L=D-A=" + bm(c.L))⟧
+<!--EQ:eq_lap-->
 <div class="box hand"><span class="t">By hand</span>Check the identity on f = (1, 0, 1, 2, 0), which is the first feature column of X. The edges give (A−B)² + (A−C)² + (B−C)² + (C−D)² + (D−E)² = (1−0)² + (1−1)² + (0−1)² + (1−2)² + (2−0)² = 1 + 0 + 1 + 1 + 4 = <b>7</b>. And fᵀLf = ⟦f(np.array([1,0,1,2,0]) @ c.L @ np.array([1,0,1,2,0]))⟧. They agree.</div>
 </section>
 

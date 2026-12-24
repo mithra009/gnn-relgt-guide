@@ -1,0 +1,26 @@
+<details class="eqx" open><summary>Read this equation: the GCN propagation matrix P = D̃^(−1/2) Â D̃^(−1/2)</summary>
+<p><b>Say it aloud.</b> "Each edge gets a weight that is shrunk when either end has many neighbours, and then each layer is one weighted sum of neighbours followed by a weight matrix and ReLU."</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\(\tilde{D}\)</td><td>The diagonal matrix of self-loop degrees. Its diagonal entries are \(\tilde{d}_i\), the row sums of \(\hat{A}\). Everything off the diagonal is 0.</td><td>diag(3, 3, 4, 3, 2)</td></tr>
+<tr><td>\(\tilde{D}^{-1/2}\)</td><td>The diagonal matrix with \(1/\sqrt{\tilde{d}_i}\) on each diagonal spot. The power −1/2 means "one over the square root". It is applied to each diagonal entry, not to the matrix as a whole.</td><td>diag(0.5774, 0.5774, 0.5, 0.5774, 0.7071)</td></tr>
+<tr><td>\(\hat{A}\)</td><td>The adjacency matrix with self-loops, A + I. Entry \(\hat{A}_{ij}\) is 1 if i and j are the same node or are joined.</td><td>5 × 5 matrix, row C = [1, 1, 1, 1, 0]</td></tr>
+<tr><td>\(P\)</td><td>The propagation matrix. Entry \(P_{ij}\) is the weight of the message from j to i. It is symmetric.</td><td>5 × 5. \(P_{AA}\) = 1/3, \(P_{AC}\) = 0.2887, \(P_{DE}\) = 0.4082, \(P_{CC}\) = 0.25</td></tr>
+<tr><td>\(P_{ij}\)</td><td>One entry of P: \(\hat{A}_{ij}\) divided by \(\sqrt{\tilde{d}_i \tilde{d}_j}\). Zero when i and j are not joined and are not the same node.</td><td>\(P_{AC}\) = 1/√(3·4) = 1/√12 = 0.2887. \(P_{AE}\) = 0 because A and E are not joined</td></tr>
+<tr><td>\(H^{(\ell)}\)</td><td>The node features at layer ℓ (ℓ is the layer number). Layer 0 is the input X.</td><td>\(H^{(0)}\) = X, 5 × 2</td></tr>
+<tr><td>\(W^{(\ell)}\)</td><td>The learnable weight matrix of layer ℓ.</td><td>\(W^{(0)}\) = \(W_1\) = [[1, −0.8], [0.5, 1]]</td></tr>
+<tr><td>\(P H^{(\ell)} W^{(\ell)}\)</td><td>One GCN layer before the activation: propagate over the weighted neighbourhood, then apply the weight matrix.</td><td>Row C = [1.3854, −0.3541]</td></tr>
+<tr><td>\(\mathrm{ReLU}\)</td><td>Keeps positive numbers and turns negatives into 0.</td><td>Row C becomes [1.3854, 0]</td></tr>
+<tr><td>\(H^{(\ell+1)}\)</td><td>The output of the layer, one row per node.</td><td>\(H^{(1)}\), row C = [1.3854, 0]</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p>
+<ol>
+<li><b>Get the self-loop degrees.</b> From the previous section, \(\tilde{d}\) = (3, 3, 4, 3, 2). A hub has a large number here: C has 4.</li>
+<li><b>Turn them into scale factors.</b> Each node gets \(1/\sqrt{\tilde{d}_i}\): 0.5774 for A, 0.5774 for B, 0.5 for C, 0.5774 for D and 0.7071 for E. This is \(\tilde{D}^{-1/2}\).</li>
+<li><b>Scale each edge at both ends.</b> For the entry (i, j), multiply by the scale factor of i and the scale factor of j. Because \(\hat{A}_{ij}\) is 0 for non-edges, only edges and self-loops survive. Check: \(P_{AA}\) = 1/√(3·3) = 1/3 = 0.3333, and \(P_{DE}\) = 1/√(3·2) = 0.4082.</li>
+<li><b>Propagate the features.</b> Row C of \(PX\) = 0.2887·[1, 0] + 0.2887·[0, 1] + 0.25·[1, 1] + 0.2887·[2, 0] = [1.1160, 0.5387]. The terms are the neighbours A, B and D, plus C itself.</li>
+<li><b>Apply the weight matrix.</b> [1.1160, 0.5387] times \(W_1\) = [1.1160·1 + 0.5387·0.5, 1.1160·(−0.8) + 0.5387·1] = [1.3854, −0.3541].</li>
+<li><b>Apply ReLU.</b> ReLU([1.3854, −0.3541]) = [1.3854, 0]. This is row C of \(H^{(1)}\).</li>
+</ol>
+<p><b>Why it looks like this.</b> The factor \(1/\sqrt{\tilde{d}_i}\) on the left and \(1/\sqrt{\tilde{d}_j}\) on the right means a message is scaled by both its sender and its receiver. A hub sends and receives many messages, and each one is damped by the hub's own factor. So the total weight a hub gathers grows more slowly than its number of neighbours, which is the damping we wanted. Scaling only one side by 1/d would break the symmetry, and scaling both sides by 1/d loses the normalisation. The square root on both sides keeps P symmetric and gives it a largest eigenvalue of exactly 1, which is what keeps repeated layers from blowing up or fading away: the message from i to j has the same weight as the message from j to i. The self-loop, which puts a 1 on the diagonal of \(\hat{A}\), gives each node its own feature with weight \(1/\tilde{d}_i\).</p>
+<p><b>Common confusion.</b> For a diagonal matrix, the power -1/2 simply means applying -1/2 to each diagonal entry: \(\tilde{D}^{-1/2}=\mathrm{diag}(1/\sqrt{\tilde d_i})\), with zeros off the diagonal. It is the diagonal matrix that has \(1/\sqrt{\tilde{d}_i}\) on each diagonal spot. Also, \(P_{ij}\) is not \(1/\sqrt{\tilde{d}_i \tilde{d}_j}\) alone. It is that value multiplied by \(\hat{A}_{ij}\), so it is zero for pairs that are not joined, such as \(P_{AE}\).</p>
+</details>

@@ -1,0 +1,26 @@
+<details class="eqx" open><summary>Read this equation: the message-passing template</summary>
+<p><b>Say it aloud.</b> "In each layer, every node collects a message from each neighbour, combines the messages in an order-free way, mixes the result with its own feature, and passes the answer through a nonlinearity."</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\(\mathbf{h}_v^{(\ell)}\)</td><td>The feature vector of node v at layer ℓ. The superscript in brackets is the layer number. Layer 0 is the input, so \(\mathbf{h}_v^{(0)}\) is the row of X for node v.</td><td>For C at layer 0: \(\mathbf{h}_C^{(0)}\) = [1, 1]</td></tr>
+<tr><td>\(\mathbf{h}_v^{(\ell+1)}\)</td><td>The new feature vector of node v after one more layer. The layer number goes up by one.</td><td>For C after layer 1: [5, 0] (computed below)</td></tr>
+<tr><td>\(\ell\)</td><td>The layer number, a counting index: 0, 1, 2, and so on.</td><td>In this example ℓ = 0</td></tr>
+<tr><td>\(v\)</td><td>The node being updated. The equation is repeated for every node v, all at once.</td><td>v = C</td></tr>
+<tr><td>\(u\)</td><td>A neighbour of v, used as the index inside the sum.</td><td>u = A, B or D when v = C</td></tr>
+<tr><td>\(\mathcal{N}(v)\)</td><td>The neighbourhood of v: the set of nodes joined to v by an edge. It does not include v itself.</td><td>\(\mathcal{N}(C)\) = {A, B, D}</td></tr>
+<tr><td>\(\mathrm{MSG}\)</td><td>The message function. It turns a neighbour's feature into the message it sends. Often it is just the identity (send the feature unchanged).</td><td>Identity: the message from u is \(\mathbf{h}_u\) itself</td></tr>
+<tr><td>\(\mathrm{AGG}\)</td><td>The aggregation. It combines all incoming messages into one vector. It must not depend on the order of the neighbours. Common choices are sum, mean and max.</td><td>Sum: (1, 0) + (0, 1) + (2, 0) = (3, 1)</td></tr>
+<tr><td>\(\mathrm{UPDATE}\)</td><td>The update function. It mixes the node's own feature with the aggregate, usually with a learnable weight matrix.</td><td>For this example: \((\mathbf{h}_C + m)\,W_1\), where \(m=(3,1)\) is the aggregate of the neighbours A, B, D produced by AGG; it adds the self-feature to the sum and then applies \(W_1\)</td></tr>
+<tr><td>\(\sigma\)</td><td>A nonlinear activation applied to each entry. Here it is ReLU, which keeps positive numbers and turns negatives into 0.</td><td>ReLU(−1.2) = 0 and ReLU(5) = 5</td></tr>
+<tr><td>\(\underbrace{\cdots}_{\text{label}}\)</td><td>A brace under a part of the formula, with a label underneath. Here the brace covers the AGG and MSG part and is labelled "what the neighbours say".</td><td>The braced part evaluates to (3, 1) for node C</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p>
+<ol>
+<li><b>Start with the inputs.</b> \(\mathbf{h}_C^{(0)}\) = [1, 1]. The neighbours of C are A, B and D, with \(\mathbf{h}_A^{(0)}\) = [1, 0], \(\mathbf{h}_B^{(0)}\) = [0, 1] and \(\mathbf{h}_D^{(0)}\) = [2, 0].</li>
+<li><b>Message (MSG).</b> Each neighbour sends its feature unchanged, so the three messages are [1, 0], [0, 1] and [2, 0].</li>
+<li><b>Aggregate (AGG, sum).</b> Add the three messages: [1, 0] + [0, 1] + [2, 0] = [3, 1]. This is the "what the neighbours say" part.</li>
+<li><b>Update (UPDATE).</b> Add C's own feature: [1, 1] + [3, 1] = [4, 2]. Multiply by the weight matrix \(W_1\) = [[1, −0.8], [0.5, 1]]: [4·1 + 2·0.5, 4·(−0.8) + 2·1] = [5, −1.2].</li>
+<li><b>Apply σ (ReLU).</b> ReLU([5, −1.2]) = [5, 0]. This is \(\mathbf{h}_C^{(1)}\), the same row C we get from the matrix form in the next section.</li>
+</ol>
+<p><b>Why it looks like this.</b> The superscript ℓ and ℓ+1 mark the layers, so a stack of layers can be written as one repeated rule. The aggregation uses a sum, mean or max because a node's neighbours have no fixed order: a sum gives the same answer however the neighbours are listed, so the model treats the graph fairly. The node's own feature is passed to UPDATE separately, because otherwise a node would forget itself and see only what its neighbours say. The nonlinearity σ is needed because without it, stacking layers would only give a single linear map, and the extra layers would add nothing.</p>
+<p><b>Common confusion.</b> The message from a neighbour is not sent to the neighbour. Here every edge goes both ways, so there is no pointing direction: v's aggregation uses the nodes joined to v. Also, N(v) does not include v. The self-feature comes in through UPDATE, or in some layers through a self-loop. It is not a second neighbour.</p>
+</details>

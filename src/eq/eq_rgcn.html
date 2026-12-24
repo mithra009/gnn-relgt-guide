@@ -1,0 +1,28 @@
+<details class="eqx" open><summary>Read this equation: typed R-GCN update</summary>
+<p class="small">The mini shop database used here is introduced in the paragraph just below the equation; c<sub>1</sub> is one of its customers.</p>
+<p><b>Say it aloud.</b> "The new feature of a node is its own feature times a weight matrix for its type, plus, for each kind of relation, the average of the neighbours linked by that relation times that relation's weight matrix, then negative numbers are set to zero."</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\(\mathbf{h}'_v\)</td><td>The new feature vector of node v after this layer.</td><td>For customer c1: \([1.69,\ 0.3]\)</td></tr>
+<tr><td>\(\mathbf{h}_v\)</td><td>The current feature vector of node v (a row of numbers).</td><td>\(\mathbf{x}_{c_1}=[2.5,\ 1.0]\)</td></tr>
+<tr><td>\(W_{\text{self}}^{\text{type}(v)}\)</td><td>A learned self-weight matrix that depends on the type of v (customer, product or transaction). Each type has its own.</td><td>For customers: \(\begin{bmatrix}0.4&-0.2\\0.1&0.5\end{bmatrix}\)</td></tr>
+<tr><td>\(\text{type}(v)\)</td><td>The node type of v: which table the row comes from.</td><td>customer</td></tr>
+<tr><td>\(r\)</td><td>A relation type: one kind of edge. A foreign key is a column that names a row in another table (for example a transaction's customer). Each one gives one relation in each direction.</td><td>Only the relation "transaction to customer" reaches c1 here</td></tr>
+<tr><td>\(\sum_r\)</td><td>Sum over all relation types r. Each relation adds its own term.</td><td>One term here, since only one relation reaches c1</td></tr>
+<tr><td>\(\mathcal{N}_r(v)\)</td><td>The neighbours of v that are linked to v by relation r.</td><td>\(\mathcal{N}_{\text{tx}\to\text{cust}}(c_1)=\{t_1,\ t_2,\ t_4\}\)</td></tr>
+<tr><td>\(u \in \mathcal{N}_r(v)\)</td><td>\(u\) is one neighbour reached through relation r.</td><td>\(u\) is t1, t2 or t4</td></tr>
+<tr><td>\(\operatorname{mean}_{u\in\mathcal{N}_r(v)}(\mathbf{h}_u)\)</td><td>The average feature of those neighbours, entry by entry. Each relation gets its own average.</td><td>\(\tfrac13\big([1.2,1]+[0.15,1]+[0.6,1]\big)=[0.65,\ 1.0]\)</td></tr>
+<tr><td>\(\mathbf{h}_u\)</td><td>The feature vector of neighbour u.</td><td>\(\mathbf{x}_{t_1}=[1.2,1]\), \(\mathbf{x}_{t_2}=[0.15,1]\), \(\mathbf{x}_{t_4}=[0.6,1]\)</td></tr>
+<tr><td>\(W_r\)</td><td>A learned weight matrix for relation r. Each relation has its own.</td><td>\(\begin{bmatrix}0.6&0\\0.2&0.3\end{bmatrix}\) for "transaction to customer"</td></tr>
+<tr><td>\(+\)</td><td>Adds the self term and the relation terms entry by entry.</td><td>\([1.1,\ 0.0] + [0.59,\ 0.3]\)</td></tr>
+<tr><td>\(\mathrm{ReLU}\)</td><td>Replaces negative entries by 0.</td><td>Both entries are positive, so nothing changes</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p><ol>
+<li><b>Self term.</b> \(\mathbf{x}_{c_1}W_{\text{self}} = [2.5,\ 1.0]\begin{bmatrix}0.4&-0.2\\0.1&0.5\end{bmatrix} = [1.1,\ 0.0]\).</li>
+<li><b>Relation term, one relation.</b> The customer's transactions on day 40 are t1, t2 and t4. Their mean is \([0.65,\ 1.0]\). Multiply by \(W_r\): \([0.65\cdot 0.6+1.0\cdot 0.2,\ 0.65\cdot 0+1.0\cdot 0.3] = [0.59,\ 0.3]\).</li>
+<li><b>Sum over relations.</b> There is only one relation here, so the sum has one term: \([0.59,\ 0.3]\).</li>
+<li><b>Add.</b> \([1.1,\ 0.0] + [0.59,\ 0.3] = [1.69,\ 0.3]\).</li>
+<li><b>ReLU.</b> Both entries are positive, so \(\mathbf{h}'_{c_1}=[1.69,\ 0.3]\).</li>
+</ol>
+<p><b>Why it looks like this.</b> In a database, a customer, a product and a transaction have different columns and different meanings, so one shared weight matrix would force them through the same transformation. The self matrix depends on the node's type, so customers and products are transformed differently. Each relation has its own matrix \(W_r\), because "this transaction bought the product" and "this product was bought by" carry different information. The average is taken within each relation first, and the results are added across relations. This keeps the scale stable: a customer with 100 transactions does not produce 100 times a customer with 1. This is close to R-GCN (Schlichtkrull et al., 2018), which gives each relation its own matrix. The formula here differs in one way: the self weight depends on the node type, whereas the original R-GCN uses one self weight shared by all node types. The version on this page gives each node type its own self weight, which is the typed generalisation the page describes.</p>
+<p><b>Common confusion.</b> The mean is taken per relation, not over all neighbours at once. The sum over r adds the per-relation averages; it does not average across relations. In the page's example only one relation reaches c1, so the sum looks like a single term. With more relation types, each one adds its own term.</p>
+</details>

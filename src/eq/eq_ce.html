@@ -1,0 +1,23 @@
+<details class="eqx" open><summary>Read this equation: the cross-entropy loss</summary>
+<p><b>Say it aloud.</b> Add up how surprised the model is by the correct answer for node A and for node E, take the average, and a smaller number means a better model.</p>
+<table class="t"><thead><tr><th>Symbol</th><th>What it is</th><th>In our toy example</th></tr></thead><tbody>
+<tr><td>\( \mathcal{L} \)</td><td>The loss: one number that measures how wrong the model is on the labelled nodes. Training tries to make it smaller.</td><td>A single number, 0.862390.</td></tr>
+<tr><td>\( = \)</td><td>"is equal to".</td><td>Both sides give 0.862390.</td></tr>
+<tr><td>\( - \) (minus sign)</td><td>Flips the sign. A probability lies between 0 and 1, so its natural log is zero or negative. The minus makes the loss positive.</td><td>Applied once, in front of the bracket.</td></tr>
+<tr><td>\( \tfrac{1}{2} \)</td><td>A half. Multiplying a sum by one half gives its average over the two labelled nodes, A and E.</td><td>There are 2 labelled nodes, so the factor is 0.5.</td></tr>
+<tr><td>\( \big( \; \big) \)</td><td>Grouping brackets. The two log terms are added first, then scaled.</td><td>Contains the two terms below.</td></tr>
+<tr><td>\( \ln \)</td><td>Natural logarithm: the log to base e (e is about 2.71828). Its value is near 0 for a probability near 1 and very negative for a probability near 0.</td><td>ln(0.699713) = -0.357085 and ln(0.254694) = -1.367694.</td></tr>
+<tr><td>\( p_{A,0} \)</td><td>The probability the model gives to "node A is class 0". The subscript reads node, then class. The "p" is the output of softmax (defined below).</td><td>0.699713: row A, column 0 of the probability table above.</td></tr>
+<tr><td>\( + \)</td><td>Adds the log term for node A to the log term for node E.</td><td>-0.357085 + (-1.367694) = -1.724779.</td></tr>
+<tr><td>\( p_{E,1} \)</td><td>The probability the model gives to "node E is class 1".</td><td>0.254694: row E, column 1 of the probability table above.</td></tr>
+</tbody></table>
+<p><b>Build it up, piece by piece.</b></p><ol>
+<li>Start with the model's raw scores, called logits. For node A the row is Z(A) = [0.429186, -0.416746] (row A of the logits table above). For node E it is [0.554207, -0.519527].</li>
+<li>Softmax turns a row of scores into probabilities. Each score is exponentiated (made positive), then divided by the total, so the results add to 1. For A: e^0.429186 = 1.536007 and e^-0.416746 = 0.659188. The total is 2.195195. So p(A) = [1.536006 / 2.195195, 0.659189 / 2.195195] = [0.699713, 0.300287]. For E the same steps give [0.745306, 0.254694].</li>
+<li>Pick out the probability of each node's true class. A's label is 0, so take 0.699713. E's label is 1, so take 0.254694.</li>
+<li>Take the natural log of each: ln(0.699713) = -0.357085 and ln(0.254694) = -1.367694. Both are negative, because both probabilities are below 1.</li>
+<li>Add them: -0.357085 + (-1.367694) = -1.724779. Multiply by -1/2: L = -1/2 x (-1.724779) = 0.862390.</li>
+</ol>
+<p><b>Why it looks like this.</b> Softmax is the standard way to turn scores into probabilities that are positive and add to 1. The natural log is used because it turns a probability into a penalty: a probability near 1 costs almost nothing (-ln 0.99 = 0.010), while a probability near 0 costs a lot (-ln 0.1 = 2.303). The minus sign makes that penalty positive, so a lower loss means a better model. Averaging over the labelled nodes (the factor one half) keeps the loss on a comparable scale however many labelled nodes there are. Here n = 2, so the factor is 1/2; in general it is 1/n.</p>
+<p><b>Common confusion.</b> The loss is not a percentage of wrong answers. A loss of 0.862 is larger than ln 2 = 0.693, the loss of a model that guesses 50/50, so this untrained model is slightly worse than guessing. Also p(A) is the model's belief, not a fact about the real world.</p>
+</details>

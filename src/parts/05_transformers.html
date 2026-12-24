@@ -3,6 +3,7 @@
 <h2><span class="num">16</span>Attention, computed by hand</h2>
 <p>A transformer replaces "listen to the graph neighbours" by "listen to everybody, in proportion to relevance". Each token (here: a node) produces three vectors by multiplying its feature by three learned matrices: a <b>query</b> q ("what am I looking for?"), a <b>key</b> k ("what do I offer?") and a <b>value</b> v ("what do I hand over if chosen?"). Token i's output is a weighted average of all values, where the weight of token j is how well q<sub>i</sub> matches k<sub>j</sub> (Vaswani et al., 2017):</p>
 ⟦dm(r"\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\Big(\frac{QK^{\top}}{\sqrt{d_k}}\Big)V")⟧
+<!--EQ:eq_attn-->
 <p>Take three tokens with features and learned matrices</p>
 ⟦dm("X=" + bm(c.Xt) + r"\quad W_Q=" + bm(c.Wq) + r"\quad W_K=" + bm(c.Wk) + r"\quad W_V=" + bm(c.Wv))⟧
 <h4>Step 1: queries, keys and values</h4>
